@@ -53,3 +53,26 @@ def test_section_is_the_first_two_breadcrumbs(tmp_path):
     articles = load_corpus(tmp_path)
 
     assert articles[0].section == "Screen / Test Settings"
+
+
+ARTICLE_WITH_DASHES_IN_URL = """---
+title: "HackerRank Engage - Marketing Best Practices"
+source_url: "https://support.hackerrank.com/articles/7196095057-hackerrank-engage---marketing-best-practices"
+breadcrumbs:
+  - "Engage"
+  - "Campaigns"
+---
+
+# HackerRank Engage - Marketing Best Practices
+"""
+
+
+def test_dashes_inside_frontmatter_values_do_not_end_the_frontmatter(tmp_path):
+    folder = tmp_path / "hackerrank" / "engage"
+    folder.mkdir(parents=True)
+    (folder / "7196095057-engage.md").write_text(ARTICLE_WITH_DASHES_IN_URL)
+
+    article = load_corpus(tmp_path)[0]
+
+    assert article.section == "Engage / Campaigns"
+    assert article.body == "# HackerRank Engage - Marketing Best Practices"
