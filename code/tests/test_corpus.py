@@ -33,3 +33,13 @@ def test_skips_index_files(tmp_path):
     articles = load_corpus(tmp_path)
 
     assert [a.path for a in articles] == ["hackerrank/screen/123-email-settings.md"]
+
+
+def test_body_is_the_text_after_the_frontmatter(tmp_path):
+    folder = tmp_path / "hackerrank" / "screen"
+    folder.mkdir(parents=True)
+    (folder / "123-email-settings.md").write_text(ARTICLE)
+
+    articles = load_corpus(tmp_path)
+
+    assert articles[0].body == "You can change which emails candidates receive."
