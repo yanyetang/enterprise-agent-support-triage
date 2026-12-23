@@ -10,8 +10,8 @@ import snowballstemmer
 
 from agent.corpus import Article
 
-_stemmer = snowballstemmer.stemmer("english")
-_word_re = re.compile(r"[a-z0-9]+")
+_STEMMER = snowballstemmer.stemmer("english")
+_WORD_RE = re.compile(r"[a-z0-9]+")
 K1 = 1.5
 B = 0.75
 _NOT_ORDINARY = ("#", "_Last updated", "![")  # headings, last updated line, images
@@ -19,11 +19,11 @@ _NOT_ORDINARY = ("#", "_Last updated", "![")  # headings, last updated line, ima
 
 @functools.cache
 def _stem(word: str) -> str:
-    return _stemmer.stemWord(word)
+    return _STEMMER.stemWord(word)
 
 
 def tokenize(text: str) -> list[str]:
-    words = _word_re.findall(text.lower())
+    words = _WORD_RE.findall(text.lower())
     return [_stem(word) for word in words]
 
 
