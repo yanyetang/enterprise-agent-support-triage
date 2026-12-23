@@ -17,6 +17,8 @@ def load_corpus(data_dir: Path) -> list[Article]:
     """Read every article under data_dir and return them as Article objects."""
     articles = []
     for path in sorted(data_dir.rglob("*.md")):
+        if path.name == "index.md":
+            continue
         rel_path = path.relative_to(data_dir)
         with open(path, "r", encoding="utf-8") as f:
             text = f.read()
