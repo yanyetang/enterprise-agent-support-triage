@@ -1,6 +1,8 @@
 """Keyword search over the corpus: BM25 on stemmed words."""
 
+import math
 import re
+from collections import Counter
 from dataclasses import dataclass
 
 import snowballstemmer
@@ -9,6 +11,8 @@ from agent.corpus import Article
 
 _stemmer = snowballstemmer.stemmer("english")
 _word_re = re.compile(r"[a-z0-9]+")
+K1 = 1.5
+B = 0.75
 
 
 def tokenize(text: str) -> list[str]:
@@ -29,24 +33,51 @@ class SearchIndex:
 
     def __init__(self, articles: list[Article]):
         self.articles = articles
-        self._stems = [
+        stems_per_article = [
             tokenize(article.title + " " + article.body) for article in articles
         ]
+        self._counts = [Counter(stems) for stems in stems_per_article]
+        self._lengths = [len(stems) for stems in stems_per_article]
+        self._avg_length = (
+            sum(self._lengths) / len(self._lengths) if self._lengths else 0
+        )
+        self._doc_freqs = Counter()
+        for counts in self._counts:
+            self._doc_freqs.update(counts.keys())
+
+    def _score(self, query_stems: set[str], counts: Counter, length: int) -> float:
+        n = len(self.articles)
+        score = 0.0
+        for stem in query_stems:
+            if stem in counts:
+                tf = counts[stem]
+                df = self._doc_freqs[stem]
+                idf = math.log((n - df + 0.5) / (df + 0.5) + 1)
+                score += (
+                    idf
+                    * (tf * (K1 + 1))
+                    / (tf + K1 * (1 - B + B * length / self._avg_length))
+                )
+        return score
 
     def search(
         self, query: str, company: str | None = None, limit: int = 5
     ) -> list[SearchResult]:
         """The best-matching articles for query, best first; only articles that match."""
         query_stems = set(tokenize(query))
-        results: list[SearchResult] = []
-        for article, stems in zip(self.articles, self._stems):
-            if query_stems & set(stems):
-                results.append(
-                    SearchResult(
-                        path=article.path,
-                        title=article.title,
-                        section=article.section,
-                        snippet="",
-                    )
-                )
-        return results[:limit]
+        scores = []
+        for article, counts, length in zip(self.articles, self._counts, self._lengths):
+            score = self._score(query_stems, counts, length)
+            if score > 0:
+                scores.append((score, article))
+        scores.sort(key=lambda x: x[0], reverse=True)
+
+        return [
+            SearchResult(
+                path=article.path,
+                title=article.title,
+                section=article.section,
+                snippet="",
+            )
+            for score, article in scores[:limit]
+        ]
