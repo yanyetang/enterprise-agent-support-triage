@@ -33,7 +33,12 @@ def load_corpus(data_dir: Path) -> list[Article]:
                 title = line.removeprefix("title:").strip().strip('"')
             elif line.startswith("  - "):
                 breadcrumbs.append(line.removeprefix("  - ").strip().strip('"'))
-        section = " / ".join(breadcrumbs[:2])
+        if breadcrumbs:
+            section = " / ".join(breadcrumbs[:2])
+        else:
+            folders = rel_path.parts[1:-1]
+            names = [folder.replace("-", " ").title() for folder in folders[:2]]
+            section = " / ".join(names)
         articles.append(
             Article(
                 path=str(rel_path),
