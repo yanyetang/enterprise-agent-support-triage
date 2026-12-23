@@ -95,3 +95,13 @@ def test_section_falls_back_to_the_folders_when_there_are_no_breadcrumbs(tmp_pat
     article = load_corpus(tmp_path)[0]
 
     assert article.section == "Support / Small Business"
+
+
+def test_article_directly_in_the_company_folder_is_in_general(tmp_path):
+    folder = tmp_path / "visa"
+    folder.mkdir()
+    (folder / "support.md").write_text(ARTICLE_WITHOUT_BREADCRUMBS)
+
+    article = load_corpus(tmp_path)[0]
+
+    assert article.section == "General"
