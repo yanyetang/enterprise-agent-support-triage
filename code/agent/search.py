@@ -13,7 +13,7 @@ _stemmer = snowballstemmer.stemmer("english")
 _word_re = re.compile(r"[a-z0-9]+")
 K1 = 1.5
 B = 0.75
-_NOT_ORDINARY = ("#", "Last updated", "![")  # headings, last updated line, images
+_NOT_ORDINARY = ("#", "_Last updated", "![")  # headings, last updated line, images
 
 
 def tokenize(text: str) -> list[str]:
@@ -29,7 +29,8 @@ def _indexed_text(article: Article) -> str:
 def _snippet(article: Article, query_stems: set[str]) -> str:
     """The first ordinary line that contains a query word, cut to 200 characters."""
     for line in article.body.splitlines():
-        if any(line.startswith(prefix) for prefix in _NOT_ORDINARY):
+        line = line.strip()
+        if line.startswith(_NOT_ORDINARY):
             continue
         stems = set(tokenize(line))
         if stems & query_stems:
