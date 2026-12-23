@@ -76,3 +76,22 @@ def test_dashes_inside_frontmatter_values_do_not_end_the_frontmatter(tmp_path):
 
     assert article.section == "Engage / Campaigns"
     assert article.body == "# HackerRank Engage - Marketing Best Practices"
+
+
+ARTICLE_WITHOUT_BREADCRUMBS = """---
+title: "Dispute Resolution"
+source_url: "https://www.visa.co.in/support/small-business/dispute-resolution.html"
+---
+
+How to resolve a dispute with a cardholder.
+"""
+
+
+def test_section_falls_back_to_the_folders_when_there_are_no_breadcrumbs(tmp_path):
+    folder = tmp_path / "visa" / "support" / "small-business"
+    folder.mkdir(parents=True)
+    (folder / "dispute-resolution.md").write_text(ARTICLE_WITHOUT_BREADCRUMBS)
+
+    article = load_corpus(tmp_path)[0]
+
+    assert article.section == "Support / Small Business"
