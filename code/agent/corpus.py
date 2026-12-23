@@ -29,13 +29,16 @@ def load_corpus(data_dir: Path) -> list[Article]:
                 title = line.removeprefix("title:").strip().strip('"')
                 break
 
+        parts = text.split("---", 2)
+        body = parts[2].strip()
+
         articles.append(
             Article(
                 path=str(rel_path),
                 company=rel_path.parts[0],
                 title=title,
                 section="",
-                body="",
+                body=body,
             )
         )
     return articles
