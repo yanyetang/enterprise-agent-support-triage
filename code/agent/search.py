@@ -13,6 +13,7 @@ _stemmer = snowballstemmer.stemmer("english")
 _word_re = re.compile(r"[a-z0-9]+")
 K1 = 1.5
 B = 0.75
+_NOT_ORDINARY = ("#", "Last updated", "![")  # headings, last updated line, images
 
 
 def tokenize(text: str) -> list[str]:
@@ -23,6 +24,17 @@ def tokenize(text: str) -> list[str]:
 def _indexed_text(article: Article) -> str:
     """The text BM25 indexes: title and section twice, so matches there count extra."""
     return f"{article.title} {article.title} {article.section} {article.section} {article.body}"
+
+
+def _snippet(article: Article, query_stems: set[str]) -> str:
+    """The first ordinary line that contains a query word, cut to 200 characters."""
+    for line in article.body.splitlines():
+        if any(line.startswith(prefix) for prefix in _NOT_ORDINARY):
+            continue
+        stems = set(tokenize(line))
+        if stems & query_stems:
+            return line[:200]
+    return ""
 
 
 @dataclass(frozen=True)
@@ -82,7 +94,7 @@ class SearchIndex:
                 path=article.path,
                 title=article.title,
                 section=article.section,
-                snippet="",
+                snippet=_snippet(article, query_stems),
             )
             for score, article in scores[:limit]
         ]
