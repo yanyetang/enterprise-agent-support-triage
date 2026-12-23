@@ -139,3 +139,27 @@ def test_the_snippet_skips_date_and_image_lines_even_when_they_match(body, query
     [result] = index.search(query)
 
     assert result.snippet == expected
+
+
+def test_a_match_only_in_the_title_shows_the_first_ordinary_line():
+    body = (
+        "# Two-step sign-in\n\n"
+        "_Last updated: Sep 29, 2025_\n\n"
+        "Protect your account with a second step.\n\n"
+        "You need a phone."
+    )
+    index = SearchIndex([article("claude/2fa.md", title="Two-factor authentication", body=body)])
+
+    [result] = index.search("authentication")
+
+    assert result.snippet == "Protect your account with a second step."
+
+
+def test_a_long_snippet_is_cut_to_200_characters():
+    long_line = "Your card can be blocked " + "at any branch " * 20
+    index = SearchIndex([article("visa/block.md", body=long_line)])
+
+    [result] = index.search("card")
+
+    assert len(result.snippet) == 200
+    assert result.snippet.startswith("Your card can be blocked at any branch")
