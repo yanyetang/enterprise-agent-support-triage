@@ -16,3 +16,20 @@ def test_a_different_form_of_a_word_still_matches():
     results = index.search("rescheduling")
 
     assert [result.path for result in results] == ["hackerrank/interviews.md"]
+
+
+def test_an_article_about_the_word_ranks_above_one_that_mentions_it_in_passing():
+    in_passing = (
+        "Visa cards work abroad. " * 5
+        + "If a refund is late, contact your bank. "
+        + "Keep your card safe when you travel. " * 5
+    )
+    about_refunds = "How refunds work. A refund goes back to your card. Most refunds take five days."
+    index = SearchIndex([
+        article("visa/travel.md", body=in_passing),
+        article("visa/refunds.md", body=about_refunds),
+    ])
+
+    results = index.search("refund")
+
+    assert [result.path for result in results] == ["visa/refunds.md", "visa/travel.md"]
