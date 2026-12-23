@@ -28,7 +28,7 @@ Decisions about how the support triage agent works and why. Each section records
 
 **How it works:**
 
-- The table of contents and the BM25 index are built in memory at startup from frontmatter. The shipped `index.md` files are ignored and `data/` is never modified. Building takes about 0.2 s for the whole corpus, once per run.
+- The table of contents and the BM25 index are built in memory at startup from frontmatter. The shipped `index.md` files are ignored and `data/` is never modified. Building takes about 0.7 s for the whole corpus, once per run.
 - Sections come from the first two breadcrumbs. Visa articles have no breadcrumbs, so they are grouped by folder.
 - Search results include each article's section, so Claude can browse neighbouring articles when a hit is close but not exact. When a search misses, Claude rewords the query and searches again.
 
