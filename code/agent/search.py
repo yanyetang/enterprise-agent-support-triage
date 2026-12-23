@@ -70,11 +70,11 @@ class SearchIndex:
         self._avg_length = (
             sum(self._lengths) / len(self._lengths) if self._lengths else 0
         )
-        self._doc_freqs = Counter()
+        self._doc_freqs: Counter[str] = Counter()
         for counts in self._counts:
             self._doc_freqs.update(counts.keys())
 
-    def _score(self, query_stems: set[str], counts: Counter, length: int) -> float:
+    def _score(self, query_stems: set[str], counts: Counter[str], length: int) -> float:
         article_count = len(self._articles)
         score = 0.0
         for stem in query_stems:
