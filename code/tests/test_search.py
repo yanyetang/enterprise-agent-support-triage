@@ -100,3 +100,18 @@ def test_a_query_that_matches_nothing_returns_no_results(query):
 
 def test_an_empty_corpus_returns_no_results():
     assert SearchIndex([]).search("card") == []
+
+
+def test_the_snippet_is_the_first_ordinary_line_with_a_query_word():
+    body = (
+        "# Rescheduling\n\n"
+        "_Last updated: Sep 29, 2025_\n\n"
+        "Interviews are listed on the Interviews page.\n\n"
+        "You can reschedule an interview to a different time.\n\n"
+        "Rescheduling sends an email to the candidate."
+    )
+    index = SearchIndex([article("hackerrank/reschedule.md", title="Rescheduling", body=body)])
+
+    [result] = index.search("rescheduling")
+
+    assert result.snippet == "You can reschedule an interview to a different time."
