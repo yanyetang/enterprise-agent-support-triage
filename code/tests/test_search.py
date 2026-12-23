@@ -87,3 +87,16 @@ def test_tied_articles_come_back_in_corpus_order_every_time():
 
     assert [result.path for result in first] == ["claude/a-reset.md", "claude/b-reset.md", "claude/c-reset.md"]
     assert first == second
+
+
+@pytest.mark.parametrize("query", ["kubernetes", "", "?!"], ids=["unknown word", "empty", "punctuation only"])
+def test_a_query_that_matches_nothing_returns_no_results(query):
+    index = SearchIndex([
+        article("visa/lost-card.md", title="Lost or stolen card", body="Call us to block your card."),
+    ])
+
+    assert index.search(query) == []
+
+
+def test_an_empty_corpus_returns_no_results():
+    assert SearchIndex([]).search("card") == []
