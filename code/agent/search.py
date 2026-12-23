@@ -28,14 +28,17 @@ def _indexed_text(article: Article) -> str:
 
 def _snippet(article: Article, query_stems: set[str]) -> str:
     """The first ordinary line that contains a query word, cut to 200 characters."""
+    first_ordinary_line = ""
     for line in article.body.splitlines():
         line = line.strip()
         if line.startswith(_NOT_ORDINARY):
             continue
+        if not first_ordinary_line:
+            first_ordinary_line = line
         stems = set(tokenize(line))
         if stems & query_stems:
             return line[:200]
-    return ""
+    return first_ordinary_line[:200]
 
 
 @dataclass(frozen=True)
