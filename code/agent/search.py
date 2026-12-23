@@ -101,6 +101,7 @@ class SearchIndex:
             score = self._score(query_stems, counts, length)
             if score > 0:
                 ranked.append((score, article))
+        # sort is stable: tied articles keep corpus order, so results repeat exactly
         ranked.sort(key=lambda pair: pair[0], reverse=True)
 
         return [
