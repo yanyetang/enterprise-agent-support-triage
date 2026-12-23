@@ -33,3 +33,16 @@ def test_an_article_about_the_word_ranks_above_one_that_mentions_it_in_passing()
     results = index.search("refund")
 
     assert [result.path for result in results] == ["visa/refunds.md", "visa/travel.md"]
+
+
+def test_a_rare_query_word_counts_more_than_a_common_one():
+    index = SearchIndex([
+        article("hackerrank/account.md", body="Open your account settings page."),
+        article("hackerrank/sso.md", body="Open your sso settings page."),
+        article("hackerrank/billing.md", body="Account billing."),
+        article("hackerrank/teams.md", body="Account teams."),
+    ])
+
+    results = index.search("account sso")
+
+    assert results[0].path == "hackerrank/sso.md"
