@@ -72,3 +72,18 @@ def test_a_company_limits_the_search_to_that_company():
 
     assert len(everywhere) == 2
     assert [result.path for result in hackerrank_only] == ["hackerrank/screen/invite.md"]
+
+
+def test_tied_articles_come_back_in_corpus_order_every_time():
+    same_text = "Reset your password from the login page."
+    index = SearchIndex([
+        article("claude/a-reset.md", body=same_text),
+        article("claude/b-reset.md", body=same_text),
+        article("claude/c-reset.md", body=same_text),
+    ])
+
+    first = index.search("password")
+    second = index.search("password")
+
+    assert [result.path for result in first] == ["claude/a-reset.md", "claude/b-reset.md", "claude/c-reset.md"]
+    assert first == second
