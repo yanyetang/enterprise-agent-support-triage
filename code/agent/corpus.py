@@ -23,21 +23,24 @@ def load_corpus(data_dir: Path) -> list[Article]:
         with open(path, "r", encoding="utf-8") as f:
             text = f.read()
 
-        title = ""
-        for line in text.splitlines():
-            if line.startswith("title:"):
-                title = line.removeprefix("title:").strip().strip('"')
-                break
-
         parts = text.split("---", 2)
+        frontmatter = parts[1]
         body = parts[2].strip()
 
+        title = ""
+        breadcrumbs = []
+        for line in frontmatter.splitlines():
+            if line.startswith("title:"):
+                title = line.removeprefix("title:").strip().strip('"')
+            elif line.startswith("  - "):
+                breadcrumbs.append(line.removeprefix("  - ").strip().strip('"'))
+        section = " / ".join(breadcrumbs[:2])
         articles.append(
             Article(
                 path=str(rel_path),
                 company=rel_path.parts[0],
                 title=title,
-                section="",
+                section=section,
                 body=body,
             )
         )
