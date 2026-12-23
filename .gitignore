@@ -39,3 +39,4 @@ code/runs/
 code/traces/
 CLAUDE.local.md
 .superpowers/
+.metrics/
