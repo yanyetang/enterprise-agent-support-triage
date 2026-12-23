@@ -1,5 +1,7 @@
 # Enterprise Agent #2: Support triage agent
 
+[![tests](https://github.com/yanyetang/enterprise-agent-support-triage/actions/workflows/tests.yml/badge.svg)](https://github.com/yanyetang/enterprise-agent-support-triage/actions/workflows/tests.yml)
+
 A terminal-based Claude agent that triages customer support tickets for three products: HackerRank, Claude and Visa. For each ticket it decides whether to reply or escalate to a human, classifies the request type and product area, and writes a response grounded only in the local support corpus.
 
 I'm building it as practice for the [HackerRank Orchestrate May 2026](https://github.com/interviewstreet/hackerrank-orchestrate-may26) challenge, "Support Agent".
