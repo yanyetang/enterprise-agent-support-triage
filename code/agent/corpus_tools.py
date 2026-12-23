@@ -1,0 +1,26 @@
+"""Browse and read the corpus: the table of contents behind Claude's tools.
+
+Every method returns a plain dict. On failure the dict has an "error" key with a
+message Claude can act on, so a bad request never stops the run.
+"""
+
+from agent.corpus import Article
+
+
+class Corpus:
+    """Built once from the loaded articles; answers browse and read requests."""
+
+    def __init__(self, articles: list[Article]):
+        pass
+
+    def list_sections(self, company: str) -> dict:
+        """A company's sections, each with how many articles it holds."""
+        return {}
+
+    def list_articles(self, company: str, section: str) -> dict:
+        """The titles and paths of the articles in one section, in corpus order."""
+        return {}
+
+    def read_article(self, path: str) -> dict:
+        """One article's title and full text, by its path."""
+        return {}
