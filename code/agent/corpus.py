@@ -23,7 +23,10 @@ def load_corpus(data_dir: Path) -> list[Article]:
         with open(path, "r", encoding="utf-8") as f:
             text = f.read()
 
-        frontmatter, body = text.removeprefix("---\n").split("\n---\n", 1)
+        try:
+            frontmatter, body = text.removeprefix("---\n").split("\n---\n", 1)
+        except ValueError as err:
+            raise ValueError(f"{rel_path}: no closing '---' line after the frontmatter") from err
         body = body.strip()
 
         title = ""
