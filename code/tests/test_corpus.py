@@ -1,0 +1,24 @@
+from agent.corpus import load_corpus
+
+ARTICLE = """---
+title: "Configure Email Settings for Tests"
+source_url: "https://support.hackerrank.com/articles/2564162886"
+breadcrumbs:
+  - "Screen"
+  - "Test Settings"
+---
+
+You can change which emails candidates receive.
+"""
+
+
+def test_loads_one_article_with_its_title_and_company(tmp_path):
+    folder = tmp_path / "hackerrank" / "screen"
+    folder.mkdir(parents=True)
+    (folder / "123-email-settings.md").write_text(ARTICLE)
+
+    articles = load_corpus(tmp_path)
+
+    assert len(articles) == 1
+    assert articles[0].title == "Configure Email Settings for Tests"
+    assert articles[0].company == "hackerrank"
