@@ -59,7 +59,7 @@ class SearchIndex:
     """Built once from the corpus; answers search queries."""
 
     def __init__(self, articles: list[Article]):
-        self.articles = articles
+        self._articles = articles
         stems_per_article = [tokenize(_indexed_text(article)) for article in articles]
         self._counts = [Counter(stems) for stems in stems_per_article]
         self._lengths = [len(stems) for stems in stems_per_article]
@@ -71,7 +71,7 @@ class SearchIndex:
             self._doc_freqs.update(counts.keys())
 
     def _score(self, query_stems: set[str], counts: Counter, length: int) -> float:
-        article_count = len(self.articles)
+        article_count = len(self._articles)
         score = 0.0
         for stem in query_stems:
             if stem in counts:
@@ -91,7 +91,7 @@ class SearchIndex:
         """The best-matching articles for query, best first; only articles that match."""
         query_stems = set(tokenize(query))
         ranked = []
-        for article, counts, length in zip(self.articles, self._counts, self._lengths):
+        for article, counts, length in zip(self._articles, self._counts, self._lengths):
             if company is not None and article.company != company:
                 continue
             score = self._score(query_stems, counts, length)
