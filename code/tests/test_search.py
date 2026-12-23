@@ -1,3 +1,5 @@
+import pytest
+
 from agent.corpus import Article
 from agent.search import SearchIndex
 
@@ -46,3 +48,14 @@ def test_a_rare_query_word_counts_more_than_a_common_one():
     results = index.search("account sso")
 
     assert results[0].path == "hackerrank/sso.md"
+
+
+@pytest.mark.parametrize("field", ["title", "section"])
+def test_a_match_in_the_title_or_section_ranks_above_a_match_in_the_body(field):
+    in_body = article("hackerrank/body.md", body="Change your password here.")
+    in_field = article("hackerrank/field.md", body="Change your settings here.", **{field: "Password"})
+    index = SearchIndex([in_body, in_field])
+
+    results = index.search("password")
+
+    assert [result.path for result in results] == ["hackerrank/field.md", "hackerrank/body.md"]
