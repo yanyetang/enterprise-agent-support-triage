@@ -38,7 +38,7 @@ def load_corpus(data_dir: Path) -> list[Article]:
         else:
             folders = rel_path.parts[1:-1]
             names = [folder.replace("-", " ").title() for folder in folders[:2]]
-            section = " / ".join(names)
+            section = " / ".join(names) or "General"
         articles.append(
             Article(
                 path=str(rel_path),
