@@ -1,3 +1,7 @@
+import re
+
+import pytest
+
 from agent.corpus import load_corpus
 
 ARTICLE = """---
@@ -127,3 +131,12 @@ def test_section_keeps_only_the_first_two_of_three_breadcrumbs(tmp_path):
     article = load_corpus(tmp_path)[0]
 
     assert article.section == "Integrations / Applicant Tracking Systems"
+
+
+def test_file_without_closing_frontmatter_line_raises_an_error_naming_the_file(tmp_path):
+    folder = tmp_path / "hackerrank" / "screen"
+    folder.mkdir(parents=True)
+    (folder / "broken.md").write_text('---\ntitle: "Broken"\n\nNo closing line.\n')
+
+    with pytest.raises(ValueError, match=re.escape("hackerrank/screen/broken.md")):
+        load_corpus(tmp_path)
