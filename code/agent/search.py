@@ -38,9 +38,7 @@ class SearchIndex:
 
     def __init__(self, articles: list[Article]):
         self.articles = articles
-        stems_per_article = [
-            tokenize(_indexed_text(article)) for article in articles
-        ]
+        stems_per_article = [tokenize(_indexed_text(article)) for article in articles]
         self._counts = [Counter(stems) for stems in stems_per_article]
         self._lengths = [len(stems) for stems in stems_per_article]
         self._avg_length = (
@@ -72,6 +70,8 @@ class SearchIndex:
         query_stems = set(tokenize(query))
         scores = []
         for article, counts, length in zip(self.articles, self._counts, self._lengths):
+            if company is not None and article.company != company:
+                continue
             score = self._score(query_stems, counts, length)
             if score > 0:
                 scores.append((score, article))
