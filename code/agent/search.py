@@ -1,5 +1,6 @@
 """Keyword search over the corpus: BM25 on stemmed words."""
 
+import functools
 import math
 import re
 from collections import Counter
@@ -16,9 +17,14 @@ B = 0.75
 _NOT_ORDINARY = ("#", "_Last updated", "![")  # headings, last updated line, images
 
 
+@functools.cache
+def _stem(word: str) -> str:
+    return _stemmer.stemWord(word)
+
+
 def tokenize(text: str) -> list[str]:
     words = _word_re.findall(text.lower())
-    return _stemmer.stemWords(words)
+    return [_stem(word) for word in words]
 
 
 def _indexed_text(article: Article) -> str:
@@ -27,7 +33,7 @@ def _indexed_text(article: Article) -> str:
 
 
 def _snippet(article: Article, query_stems: set[str]) -> str:
-    """The first ordinary line that contains a query word, cut to 200 characters."""
+    """The first ordinary line that contains a query word (by stem), cut to 200 characters."""
     first_ordinary_line = ""
     for line in article.body.splitlines():
         line = line.strip()
