@@ -59,3 +59,16 @@ def test_a_match_in_the_title_or_section_ranks_above_a_match_in_the_body(field):
     results = index.search("password")
 
     assert [result.path for result in results] == ["hackerrank/field.md", "hackerrank/body.md"]
+
+
+def test_a_company_limits_the_search_to_that_company():
+    index = SearchIndex([
+        article("claude/ios/lock-screen.md", title="Lock screen widgets"),
+        article("hackerrank/screen/invite.md", title="Invite candidates to a screen test"),
+    ])
+
+    everywhere = index.search("screen")
+    hackerrank_only = index.search("screen", company="hackerrank")
+
+    assert len(everywhere) == 2
+    assert [result.path for result in hackerrank_only] == ["hackerrank/screen/invite.md"]
