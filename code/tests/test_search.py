@@ -14,6 +14,11 @@ def article(path, title="Untitled", body="", section="General"):
     return Article(path=path, company=path.split("/")[0], title=title, section=section, body=body)
 
 
+def paths(results):
+    """The paths of search results, in order."""
+    return [result.path for result in results]
+
+
 def test_a_different_form_of_a_word_still_matches():
     index = SearchIndex([
         article("hackerrank/interviews.md", title="Interviews", body="You can reschedule an interview."),
@@ -22,7 +27,7 @@ def test_a_different_form_of_a_word_still_matches():
 
     results = index.search("rescheduling")
 
-    assert [result.path for result in results] == ["hackerrank/interviews.md"]
+    assert paths(results) == ["hackerrank/interviews.md"]
 
 
 def test_an_article_about_the_word_ranks_above_one_that_mentions_it_in_passing():
@@ -39,7 +44,7 @@ def test_an_article_about_the_word_ranks_above_one_that_mentions_it_in_passing()
 
     results = index.search("refund")
 
-    assert [result.path for result in results] == ["visa/refunds.md", "visa/travel.md"]
+    assert paths(results) == ["visa/refunds.md", "visa/travel.md"]
 
 
 def test_a_rare_query_word_counts_more_than_a_common_one():
@@ -63,7 +68,7 @@ def test_a_match_in_the_title_or_section_ranks_above_a_match_in_the_body(field):
 
     results = index.search("password")
 
-    assert [result.path for result in results] == ["hackerrank/field.md", "hackerrank/body.md"]
+    assert paths(results) == ["hackerrank/field.md", "hackerrank/body.md"]
 
 
 def test_a_company_limits_the_search_to_that_company():
@@ -76,7 +81,7 @@ def test_a_company_limits_the_search_to_that_company():
     hackerrank_only = index.search("screen", company="hackerrank")
 
     assert len(everywhere) == 2
-    assert [result.path for result in hackerrank_only] == ["hackerrank/screen/invite.md"]
+    assert paths(hackerrank_only) == ["hackerrank/screen/invite.md"]
 
 
 def test_tied_articles_come_back_in_corpus_order_every_time():
@@ -90,7 +95,7 @@ def test_tied_articles_come_back_in_corpus_order_every_time():
     first = index.search("password")
     second = index.search("password")
 
-    assert [result.path for result in first] == ["claude/a-reset.md", "claude/b-reset.md", "claude/c-reset.md"]
+    assert paths(first) == ["claude/a-reset.md", "claude/b-reset.md", "claude/c-reset.md"]
     assert first == second
 
 
@@ -190,7 +195,7 @@ def test_with_the_same_word_count_the_shorter_article_ranks_first():
 
     results = index.search("cancel")
 
-    assert [result.path for result in results] == ["claude/short.md", "claude/long.md"]
+    assert paths(results) == ["claude/short.md", "claude/long.md"]
 
 
 def test_a_second_mention_outweighs_a_few_extra_words():
@@ -201,4 +206,4 @@ def test_a_second_mention_outweighs_a_few_extra_words():
 
     results = index.search("refund")
 
-    assert [result.path for result in results] == ["visa/twice.md", "visa/once.md"]
+    assert paths(results) == ["visa/twice.md", "visa/once.md"]
