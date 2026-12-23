@@ -115,3 +115,27 @@ def test_the_snippet_is_the_first_ordinary_line_with_a_query_word():
     [result] = index.search("rescheduling")
 
     assert result.snippet == "You can reschedule an interview to a different time."
+
+
+@pytest.mark.parametrize(
+    "body, query, expected",
+    [
+        (
+            "_Last updated: Sep 29, 2025_\n\nThe page was updated last night.",
+            "updated",
+            "The page was updated last night.",
+        ),
+        (
+            "1.  Open the page.\n\n    ![image.png](https://assets.example.com/shot.png)\n\n    The image shows the settings.",
+            "image",
+            "The image shows the settings.",
+        ),
+    ],
+    ids=["date line", "indented image"],
+)
+def test_the_snippet_skips_date_and_image_lines_even_when_they_match(body, query, expected):
+    index = SearchIndex([article("hackerrank/page.md", body=body)])
+
+    [result] = index.search(query)
+
+    assert result.snippet == expected
