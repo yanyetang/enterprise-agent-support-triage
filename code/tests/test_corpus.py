@@ -105,3 +105,25 @@ def test_article_directly_in_the_company_folder_is_in_general(tmp_path):
     article = load_corpus(tmp_path)[0]
 
     assert article.section == "General"
+
+
+ARTICLE_WITH_THREE_BREADCRUMBS = """---
+title: "Greenhouse Integration"
+breadcrumbs:
+  - "Integrations"
+  - "Applicant Tracking Systems"
+  - "Greenhouse"
+---
+
+Connect HackerRank to Greenhouse.
+"""
+
+
+def test_section_keeps_only_the_first_two_of_three_breadcrumbs(tmp_path):
+    folder = tmp_path / "hackerrank" / "integrations"
+    folder.mkdir(parents=True)
+    (folder / "123-greenhouse.md").write_text(ARTICLE_WITH_THREE_BREADCRUMBS)
+
+    article = load_corpus(tmp_path)[0]
+
+    assert article.section == "Integrations / Applicant Tracking Systems"
