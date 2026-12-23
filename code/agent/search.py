@@ -19,10 +19,12 @@ _NOT_ORDINARY = ("#", "_Last updated", "![")  # headings, last updated line, ima
 
 @functools.cache
 def _stem(word: str) -> str:
+    """One word's stem, remembered after the first time."""
     return _STEMMER.stemWord(word)
 
 
 def tokenize(text: str) -> list[str]:
+    """Lowercase text, split it into runs of letters and digits, and stem each word."""
     words = _WORD_RE.findall(text.lower())
     return [_stem(word) for word in words]
 
@@ -33,7 +35,8 @@ def _indexed_text(article: Article) -> str:
 
 
 def _snippet(article: Article, query_stems: set[str]) -> str:
-    """The first ordinary line that contains a query word (by stem), cut to 200 characters."""
+    """The first ordinary line with a query word (by stem), else the first ordinary line;
+    cut to 200 characters."""
     first_ordinary_line = ""
     for line in article.body.splitlines():
         line = line.strip()
