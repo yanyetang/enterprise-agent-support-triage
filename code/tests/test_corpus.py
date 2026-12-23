@@ -43,3 +43,13 @@ def test_body_is_the_text_after_the_frontmatter(tmp_path):
     articles = load_corpus(tmp_path)
 
     assert articles[0].body == "You can change which emails candidates receive."
+
+
+def test_section_is_the_first_two_breadcrumbs(tmp_path):
+    folder = tmp_path / "hackerrank" / "screen"
+    folder.mkdir(parents=True)
+    (folder / "123-email-settings.md").write_text(ARTICLE)
+
+    articles = load_corpus(tmp_path)
+
+    assert articles[0].section == "Screen / Test Settings"
