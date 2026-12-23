@@ -15,6 +15,7 @@ _WORD_RE = re.compile(r"[a-z0-9]+")
 K1 = 1.5
 B = 0.75
 _NOT_ORDINARY = ("#", "_Last updated", "![")  # headings, last updated line, images
+_SNIPPET_CHARS = 200
 
 
 @functools.cache
@@ -46,8 +47,8 @@ def _snippet(article: Article, query_stems: set[str]) -> str:
             first_ordinary_line = line
         stems = set(tokenize(line))
         if stems & query_stems:
-            return line[:200]
-    return first_ordinary_line[:200]
+            return line[:_SNIPPET_CHARS]
+    return first_ordinary_line[:_SNIPPET_CHARS]
 
 
 @dataclass(frozen=True)
