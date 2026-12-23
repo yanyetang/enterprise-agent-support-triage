@@ -20,6 +20,11 @@ def tokenize(text: str) -> list[str]:
     return _stemmer.stemWords(words)
 
 
+def _indexed_text(article: Article) -> str:
+    """The text BM25 indexes: title and section twice, so matches there count extra."""
+    return f"{article.title} {article.title} {article.section} {article.section} {article.body}"
+
+
 @dataclass(frozen=True)
 class SearchResult:
     path: str
@@ -34,7 +39,7 @@ class SearchIndex:
     def __init__(self, articles: list[Article]):
         self.articles = articles
         stems_per_article = [
-            tokenize(article.title + " " + article.body) for article in articles
+            tokenize(_indexed_text(article)) for article in articles
         ]
         self._counts = [Counter(stems) for stems in stems_per_article]
         self._lengths = [len(stems) for stems in stems_per_article]
