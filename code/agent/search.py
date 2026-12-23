@@ -71,13 +71,13 @@ class SearchIndex:
             self._doc_freqs.update(counts.keys())
 
     def _score(self, query_stems: set[str], counts: Counter, length: int) -> float:
-        n = len(self.articles)
+        article_count = len(self.articles)
         score = 0.0
         for stem in query_stems:
             if stem in counts:
                 tf = counts[stem]
                 df = self._doc_freqs[stem]
-                idf = math.log((n - df + 0.5) / (df + 0.5) + 1)
+                idf = math.log((article_count - df + 0.5) / (df + 0.5) + 1)
                 score += (
                     idf
                     * (tf * (K1 + 1))
@@ -90,14 +90,14 @@ class SearchIndex:
     ) -> list[SearchResult]:
         """The best-matching articles for query, best first; only articles that match."""
         query_stems = set(tokenize(query))
-        scores = []
+        ranked = []
         for article, counts, length in zip(self.articles, self._counts, self._lengths):
             if company is not None and article.company != company:
                 continue
             score = self._score(query_stems, counts, length)
             if score > 0:
-                scores.append((score, article))
-        scores.sort(key=lambda x: x[0], reverse=True)
+                ranked.append((score, article))
+        ranked.sort(key=lambda pair: pair[0], reverse=True)
 
         return [
             SearchResult(
@@ -106,5 +106,5 @@ class SearchIndex:
                 section=article.section,
                 snippet=_snippet(article, query_stems),
             )
-            for score, article in scores[:limit]
+            for _, article in ranked[:limit]
         ]
