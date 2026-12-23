@@ -1,7 +1,12 @@
+import time
+from pathlib import Path
+
 import pytest
 
-from agent.corpus import Article
+from agent.corpus import Article, load_corpus
 from agent.search import SearchIndex
+
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 
 def article(path, title="Untitled", body="", section="General"):
@@ -163,3 +168,14 @@ def test_a_long_snippet_is_cut_to_200_characters():
 
     assert len(result.snippet) == 200
     assert result.snippet.startswith("Your card can be blocked at any branch")
+
+
+def test_the_index_of_the_full_corpus_builds_in_under_a_second():
+    articles = load_corpus(DATA_DIR)
+
+    start = time.perf_counter()
+    SearchIndex(articles)
+    seconds = time.perf_counter() - start
+
+    assert len(articles) == 770
+    assert seconds < 1.0
