@@ -39,6 +39,7 @@ Decisions about how the support triage agent works and why. Each section records
 - **Title and section count extra:** they are added to the indexed text twice, because a match in the title is a stronger signal than one deep in the body.
 - **No stopword list:** BM25's inverse document frequency already gives words like "the" almost no weight.
 - **English only:** the stemmer is English, which is fine because Claude writes the search queries, so a French ticket is still searched in English.
+- **Snippets:** each result shows the first ordinary body line that contains a query word (compared by stem), cut to 200 characters. Ordinary means not a heading, not the "Last updated" line and not an image. If the match is only in the title or section, the first ordinary line is shown. The snippet lets Claude choose which articles to open without spending a tool call on each; about 250 tokens for 5 results.
 
 ## 2. Agent loop: how Claude works through a ticket
 
