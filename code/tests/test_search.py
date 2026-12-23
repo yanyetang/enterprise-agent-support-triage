@@ -179,3 +179,26 @@ def test_the_index_of_the_full_corpus_builds_in_under_a_second():
 
     assert len(articles) == 770
     assert seconds < 1.0
+
+
+def test_with_the_same_word_count_the_shorter_article_ranks_first():
+    longer = "Cancel your plan anytime. " + "Billing happens on the first day of each month. " * 4
+    index = SearchIndex([
+        article("claude/long.md", body=longer),
+        article("claude/short.md", body="Cancel your plan anytime."),
+    ])
+
+    results = index.search("cancel")
+
+    assert [result.path for result in results] == ["claude/short.md", "claude/long.md"]
+
+
+def test_a_second_mention_outweighs_a_few_extra_words():
+    index = SearchIndex([
+        article("visa/once.md", body="Refund policy."),
+        article("visa/twice.md", body="Refund policy. Refund fee is charged once a year."),
+    ])
+
+    results = index.search("refund")
+
+    assert [result.path for result in results] == ["visa/twice.md", "visa/once.md"]
