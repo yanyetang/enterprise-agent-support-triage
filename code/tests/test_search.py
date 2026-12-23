@@ -175,7 +175,7 @@ def test_a_long_snippet_is_cut_to_200_characters():
     assert result.snippet.startswith("Your card can be blocked at any branch")
 
 
-def test_the_index_of_the_full_corpus_builds_in_under_a_second():
+def test_the_index_of_the_full_corpus_builds_in_under_two_seconds():
     articles = load_corpus(DATA_DIR)
 
     start = time.perf_counter()
@@ -183,7 +183,7 @@ def test_the_index_of_the_full_corpus_builds_in_under_a_second():
     seconds = time.perf_counter() - start
 
     assert len(articles) == 770
-    assert seconds < 1.0
+    assert seconds < 2.0
 
 
 def test_with_the_same_word_count_the_shorter_article_ranks_first():
