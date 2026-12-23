@@ -26,7 +26,9 @@ def load_corpus(data_dir: Path) -> list[Article]:
         try:
             frontmatter, body = text.removeprefix("---\n").split("\n---\n", 1)
         except ValueError as err:
-            raise ValueError(f"{rel_path}: no closing '---' line after the frontmatter") from err
+            raise ValueError(
+                f"{rel_path}: no closing '---' line after the frontmatter"
+            ) from err
         body = body.strip()
 
         title = ""
@@ -44,7 +46,7 @@ def load_corpus(data_dir: Path) -> list[Article]:
             section = " / ".join(names) or "General"
         articles.append(
             Article(
-                path=str(rel_path),
+                path=rel_path.as_posix(),
                 company=rel_path.parts[0],
                 title=title,
                 section=section,
