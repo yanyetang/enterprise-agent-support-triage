@@ -4,6 +4,8 @@ Every method returns a plain dict. On failure the dict has an "error" key with a
 message Claude can act on, so a bad request never stops the run.
 """
 
+from collections import Counter
+
 from agent.corpus import Article
 
 
@@ -11,11 +13,15 @@ class Corpus:
     """Built once from the loaded articles; answers browse and read requests."""
 
     def __init__(self, articles: list[Article]):
+        self._articles = articles
         self._path_to_article = {article.path: article for article in articles}
 
     def list_sections(self, company: str) -> dict:
         """A company's sections, each with how many articles it holds."""
-        return {}
+        counts = Counter(
+            article.section for article in self._articles if article.company == company
+        )
+        return {"sections": dict(sorted(counts.items()))}
 
     def list_articles(self, company: str, section: str) -> dict:
         """The titles and paths of the articles in one section, in corpus order."""
