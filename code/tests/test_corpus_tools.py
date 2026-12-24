@@ -1,12 +1,8 @@
-from pathlib import Path
-
 import pytest
 
 from agent.corpus import load_corpus
 from agent.corpus_tools import Corpus
-from tests.helpers import article
-
-DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+from tests.helpers import DATA_DIR, article
 
 
 def test_reading_an_unknown_path_returns_an_error_naming_the_path():

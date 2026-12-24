@@ -1,13 +1,10 @@
 import time
-from pathlib import Path
 
 import pytest
 
 from agent.corpus import load_corpus
 from agent.search import SearchIndex
-from tests.helpers import article, paths
-
-DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+from tests.helpers import DATA_DIR, article, paths
 
 
 def test_a_different_form_of_a_word_still_matches():

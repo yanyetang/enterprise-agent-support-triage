@@ -1,6 +1,10 @@
-"""Small builders shared by the tests."""
+"""The corpus location and small builders shared by the tests."""
+
+from pathlib import Path
 
 from agent.corpus import Article
+
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 
 def article(path, title="Untitled", body="", section="General"):
