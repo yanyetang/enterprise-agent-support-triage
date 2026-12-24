@@ -21,7 +21,7 @@ class Corpus:
         """A company's sections, each with how many articles it holds."""
         if company not in self._companies:
             valid = ", ".join(repr(c) for c in self._companies)
-            return {"error": f"No company {company!r}. choose one of {valid}."}
+            return {"error": f"No company {company!r}. Choose one of {valid}."}
         counts = Counter(
             article.section for article in self._articles if article.company == company
         )
@@ -35,7 +35,7 @@ class Corpus:
         sections = listing["sections"]
         if section not in sections:
             valid = ", ".join(repr(s) for s in sections)
-            return {"error": f"No section {section!r}. choose one of {valid}."}
+            return {"error": f"No section {section!r} for {company!r}. Choose one of {valid}."}
         articles = {
             article.path: article.title
             for article in self._articles
