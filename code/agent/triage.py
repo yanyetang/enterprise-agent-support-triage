@@ -11,6 +11,7 @@ from agent.corpus_tools import Corpus
 from agent.search import SearchIndex
 
 MAX_TOKENS = 4000
+MAX_TOOL_CALLS = 8
 
 
 def _run_tool(name: str, tool_input: dict, corpus: Corpus, index: SearchIndex) -> dict:
@@ -28,26 +29,50 @@ def _run_tool(name: str, tool_input: dict, corpus: Corpus, index: SearchIndex) -
         return {"error": f"No tool named {name!r}."}
 
 
+def _escalated(justification: str) -> dict:
+    """The answer for a ticket the agent could not finish: a human follows up."""
+    return {
+        "status": "escalated",
+        "request_type": "product_issue",
+        "product_area": "",
+        "response": "Thank you for contacting us. A member of our support team will follow up on your request.",
+        "justification": justification,
+        "sources": [],
+    }
+
+
 def triage_ticket(
     ticket: dict, client, corpus: Corpus, index: SearchIndex, model: str
 ) -> dict:
     """The six-field answer for one ticket: status, request type, area, response, justification, sources."""
-    messages: list[dict] = [{"role": "user", "content": f"{ticket['subject']}\n\n{ticket['issue']}"}]
+    messages: list[dict] = [
+        {"role": "user", "content": f"{ticket['subject']}\n\n{ticket['issue']}"}
+    ]
+    tool_calls = 0
     while True:
         response = client.messages.create(
             model=model, messages=messages, max_tokens=MAX_TOKENS
         )
         if response.stop_reason != "tool_use":
-            answer = next(block.text for block in response.content if block.type == "text")
+            answer = next(
+                block.text for block in response.content if block.type == "text"
+            )
             return json.loads(answer)
+        tool_uses = [block for block in response.content if block.type == "tool_use"]
+        if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
+            return _escalated(
+                f"Escalated: the tool-call limit ({MAX_TOOL_CALLS}) was reached before an answer was found."
+            )
+        tool_calls += len(tool_uses)
         messages.append({"role": "assistant", "content": response.content})
         results = [
             {
                 "type": "tool_result",
                 "tool_use_id": block.id,
-                "content": json.dumps(_run_tool(block.name, block.input, corpus, index)),
+                "content": json.dumps(
+                    _run_tool(block.name, block.input, corpus, index)
+                ),
             }
-            for block in response.content
-            if block.type == "tool_use"
+            for block in tool_uses
         ]
         messages.append({"role": "user", "content": results})
