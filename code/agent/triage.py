@@ -94,6 +94,17 @@ def _run_tool(name: str, tool_input: dict, corpus: Corpus, index: SearchIndex) -
         return {"error": f"No tool named {name!r}."}
 
 
+def _tool_result(block, corpus: Corpus, index: SearchIndex) -> dict:
+    """Run the tool one block asks for, and wrap its result for Claude; errors are flagged."""
+    output = _run_tool(block.name, block.input, corpus, index)
+    return {
+        "type": "tool_result",
+        "tool_use_id": block.id,
+        "content": json.dumps(output),
+        "is_error": "error" in output,
+    }
+
+
 def _escalated(justification: str) -> dict:
     """The answer for a ticket the agent could not finish: a human follows up."""
     return {
@@ -131,14 +142,5 @@ def triage_ticket(
             )
         tool_calls += len(tool_uses)
         messages.append({"role": "assistant", "content": response.content})
-        results = [
-            {
-                "type": "tool_result",
-                "tool_use_id": block.id,
-                "content": json.dumps(
-                    _run_tool(block.name, block.input, corpus, index)
-                ),
-            }
-            for block in tool_uses
-        ]
+        results = [_tool_result(block, corpus, index) for block in tool_uses]
         messages.append({"role": "user", "content": results})
