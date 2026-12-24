@@ -47,6 +47,8 @@ class FakeClaude:
 
     def _create(self, **request):
         self.requests.append(copy.deepcopy(request))
+        if not self._replies:
+            raise AssertionError(f"Claude was called {len(self.requests)} times; the script has fewer replies")
         return self._replies.pop(0)
 
 

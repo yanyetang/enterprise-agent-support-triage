@@ -58,3 +58,26 @@ def test_a_ticket_that_needs_a_search_and_a_read_gets_claudes_answer_after_both_
     assert read_result["type"] == "tool_result"
     assert read_result["tool_use_id"] == "call_2"
     assert "Call Visa Global Customer Assistance" in read_result["content"]
+
+
+def test_a_ticket_whose_agent_asks_for_a_ninth_tool_call_is_escalated_at_the_limit():
+    claude = FakeClaude(
+        [
+            reply(tool_call("search_corpus", {"query": f"lost card {n}", "company": "visa"}, f"call_{n}"))
+            for n in range(1, 10)
+        ]
+    )
+
+    result = triage(claude)
+
+    assert result["status"] == "escalated"
+    assert "tool-call limit" in result["justification"]
+    assert result["response"]
+    assert len(claude.requests) == 9
+    sent_results = [
+        block
+        for message in claude.requests[-1]["messages"]
+        if message["role"] == "user" and isinstance(message["content"], list)
+        for block in message["content"]
+    ]
+    assert len(sent_results) == 8
