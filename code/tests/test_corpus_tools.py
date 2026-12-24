@@ -54,3 +54,18 @@ def test_the_sections_of_the_three_companies_cover_all_770_articles():
     )
 
     assert total == 770
+
+
+def test_listing_sections_of_an_unknown_company_returns_an_error_listing_the_valid_ones():
+    corpus = Corpus(
+        [
+            article("visa/lost-card.md", section="Cards"),
+            article("claude/billing/invoices.md", section="Billing"),
+        ]
+    )
+
+    result = corpus.list_sections("stripe")
+
+    assert list(result) == ["error"]
+    assert "stripe" in result["error"]
+    assert "'claude', 'visa'" in result["error"]
