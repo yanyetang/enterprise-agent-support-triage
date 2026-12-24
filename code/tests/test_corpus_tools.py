@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from agent.corpus import load_corpus
 from agent.corpus_tools import Corpus
 from tests.helpers import article
@@ -56,7 +58,15 @@ def test_the_sections_of_the_three_companies_cover_all_770_articles():
     assert total == 770
 
 
-def test_listing_sections_of_an_unknown_company_returns_an_error_listing_the_valid_ones():
+@pytest.mark.parametrize(
+    "listing",
+    [
+        lambda corpus: corpus.list_sections("stripe"),
+        lambda corpus: corpus.list_articles("stripe", "Cards"),
+    ],
+    ids=["sections", "articles"],
+)
+def test_listing_an_unknown_company_returns_an_error_listing_the_valid_ones(listing):
     corpus = Corpus(
         [
             article("visa/lost-card.md", section="Cards"),
@@ -64,7 +74,7 @@ def test_listing_sections_of_an_unknown_company_returns_an_error_listing_the_val
         ]
     )
 
-    result = corpus.list_sections("stripe")
+    result = listing(corpus)
 
     assert list(result) == ["error"]
     assert "stripe" in result["error"]
