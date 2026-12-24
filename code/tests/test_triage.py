@@ -115,3 +115,36 @@ def test_claude_is_given_the_four_tools_with_strict_schemas_and_lowercase_compan
     for name in ("search_corpus", "list_sections", "list_articles"):
         company = tools[name]["input_schema"]["properties"]["company"]
         assert sorted(company["enum"]) == ["claude", "hackerrank", "visa"]
+
+
+def test_browsing_tools_run_and_an_unknown_tool_comes_back_as_an_error_result():
+    answer = {
+        "status": "escalated",
+        "request_type": "product_issue",
+        "product_area": "",
+        "response": "A member of our team will follow up.",
+        "justification": "No article covers this.",
+        "sources": [],
+    }
+    claude = FakeClaude(
+        [
+            reply(tool_call("list_sections", {"company": "visa"}, "call_1")),
+            reply(tool_call("list_articles", {"company": "visa", "section": "Support"}, "call_2")),
+            reply(tool_call("delete_everything", {}, "call_3")),
+            reply(text(json.dumps(answer))),
+        ]
+    )
+
+    result = triage(claude)
+
+    assert result == answer
+    sections = last_tool_result(claude.requests[1])
+    assert json.loads(sections["content"]) == {"sections": {"Support": 1}}
+    assert not sections.get("is_error", False)
+    articles = last_tool_result(claude.requests[2])
+    assert json.loads(articles["content"]) == {
+        "articles": {"visa/support/lost-card.md": "Lost or stolen card"}
+    }
+    unknown = last_tool_result(claude.requests[3])
+    assert "delete_everything" in json.loads(unknown["content"])["error"]
+    assert unknown.get("is_error") is True
