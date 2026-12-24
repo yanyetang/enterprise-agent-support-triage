@@ -1,6 +1,8 @@
 """The corpus location and small builders shared by the tests."""
 
+import copy
 from pathlib import Path
+from types import SimpleNamespace
 
 from agent.corpus import Article
 
@@ -15,3 +17,39 @@ def article(path, title="Untitled", body="", section="General"):
 def paths(results):
     """The paths of search results, in order."""
     return [result.path for result in results]
+
+
+def tool_call(name, tool_input, call_id):
+    """A block in which Claude asks to run a tool."""
+    return SimpleNamespace(type="tool_use", id=call_id, name=name, input=tool_input)
+
+
+def text(content):
+    """A block of text from Claude, such as the final JSON answer."""
+    return SimpleNamespace(type="text", text=content)
+
+
+def reply(*blocks):
+    """One reply from Claude; it stops for tools when it asked for one."""
+    asked_for_tool = any(block.type == "tool_use" for block in blocks)
+    return SimpleNamespace(
+        content=list(blocks), stop_reason="tool_use" if asked_for_tool else "end_turn"
+    )
+
+
+class FakeClaude:
+    """Stands in for anthropic.Anthropic(): plays back scripted replies, records requests."""
+
+    def __init__(self, replies):
+        self._replies = list(replies)
+        self.requests = []
+        self.messages = SimpleNamespace(create=self._create)
+
+    def _create(self, **request):
+        self.requests.append(copy.deepcopy(request))
+        return self._replies.pop(0)
+
+
+def last_tool_result(request):
+    """The tool result our loop sent at the end of a recorded request."""
+    return request["messages"][-1]["content"][0]
