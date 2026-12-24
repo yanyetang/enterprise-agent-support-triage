@@ -15,9 +15,13 @@ class Corpus:
     def __init__(self, articles: list[Article]):
         self._articles = articles
         self._path_to_article = {article.path: article for article in articles}
+        self._companies = sorted({article.company for article in articles})
 
     def list_sections(self, company: str) -> dict:
         """A company's sections, each with how many articles it holds."""
+        if company not in self._companies:
+            valid = ", ".join(repr(c) for c in self._companies)
+            return {"error": f"No company {company!r}. choose one of {valid}."}
         counts = Counter(
             article.section for article in self._articles if article.company == company
         )
