@@ -116,3 +116,19 @@ def test_listing_an_unknown_section_returns_an_error_listing_that_companys_secti
     assert list(result) == ["error"]
     assert "'Billing'" in result["error"]
     assert "'Cards', 'Travel'" in result["error"]
+
+
+def test_the_valid_companies_in_an_error_are_listed_alphabetically():
+    corpus = Corpus(
+        [
+            article("visa/a.md"),
+            article("hackerrank/a.md"),
+            article("zendesk/a.md"),
+            article("claude/a.md"),
+            article("stripe/a.md"),
+        ]
+    )
+
+    result = corpus.list_sections("acme")
+
+    assert "'claude', 'hackerrank', 'stripe', 'visa', 'zendesk'" in result["error"]
