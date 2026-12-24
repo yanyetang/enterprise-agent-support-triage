@@ -22,3 +22,19 @@ def test_reading_a_known_path_returns_its_title_and_full_body():
     result = corpus.read_article("visa/lost-card.md")
 
     assert result == {"title": "Lost card", "body": body}
+
+
+def test_sections_are_listed_alphabetically_with_their_article_counts():
+    corpus = Corpus(
+        [
+            article("claude/usage/limits.md", section="Usage"),
+            article("claude/billing/invoices.md", section="Billing"),
+            article("claude/usage/tokens.md", section="Usage"),
+            article("visa/accounts/open.md", section="Accounts"),
+        ]
+    )
+
+    result = corpus.list_sections("claude")
+
+    assert result == {"sections": {"Billing": 1, "Usage": 2}}
+    assert list(result["sections"]) == ["Billing", "Usage"]
