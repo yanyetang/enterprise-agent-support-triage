@@ -29,11 +29,12 @@ class Corpus:
 
     def list_articles(self, company: str, section: str) -> dict:
         """The titles and paths of the articles in one section, in corpus order."""
-        if company not in self._companies:
-            valid = ", ".join(repr(c) for c in self._companies)
-            return {"error": f"No company {company!r}. choose one of {valid}."}
-        if section not in self.list_sections(company)["sections"]:
-            valid = ", ".join(repr(s) for s in self.list_sections(company)["sections"])
+        listing = self.list_sections(company)
+        if "error" in listing:
+            return listing
+        sections = listing["sections"]
+        if section not in sections:
+            valid = ", ".join(repr(s) for s in sections)
             return {"error": f"No section {section!r}. choose one of {valid}."}
         articles = {
             article.path: article.title
