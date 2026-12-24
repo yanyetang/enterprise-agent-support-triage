@@ -29,4 +29,4 @@ class Corpus:
                 "error": f"No article at {path!r}. Use search_corpus or "
                 "list_articles to find a valid path."
             }
-        return {}
+        return {"title": article.title, "body": article.body}
