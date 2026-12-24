@@ -29,7 +29,15 @@ class Corpus:
 
     def list_articles(self, company: str, section: str) -> dict:
         """The titles and paths of the articles in one section, in corpus order."""
-        return {}
+        if company not in self._companies:
+            valid = ", ".join(repr(c) for c in self._companies)
+            return {"error": f"No company {company!r}. choose one of {valid}."}
+        articles = {
+            article.path: article.title
+            for article in self._articles
+            if article.company == company and article.section == section
+        }
+        return {"articles": articles}
 
     def read_article(self, path: str) -> dict:
         """One article's title and full text, by its path."""
