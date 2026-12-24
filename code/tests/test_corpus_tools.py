@@ -100,3 +100,19 @@ def test_articles_of_one_section_are_listed_by_path_with_titles_in_corpus_order(
         }
     }
     assert list(result["articles"]) == ["visa/cards/stolen.md", "visa/cards/lost.md"]
+
+
+def test_listing_an_unknown_section_returns_an_error_listing_that_companys_sections():
+    corpus = Corpus(
+        [
+            article("visa/travel/abroad.md", section="Travel"),
+            article("visa/cards/lost.md", section="Cards"),
+            article("claude/billing/invoices.md", section="Billing"),
+        ]
+    )
+
+    result = corpus.list_articles("visa", "Billing")
+
+    assert list(result) == ["error"]
+    assert "'Billing'" in result["error"]
+    assert "'Cards', 'Travel'" in result["error"]
