@@ -14,6 +14,71 @@ MAX_TOKENS = 4000
 MAX_TOOL_CALLS = 8
 
 
+def _tool(name: str, description: str, properties: dict, required: list[str]) -> dict:
+    """Define a tool that Claude can use."""
+    return {
+        "name": name,
+        "description": description,
+        "strict": True,
+        "input_schema": {
+            "type": "object",
+            "properties": properties,
+            "required": required,
+            "additionalProperties": False,
+        },
+    }
+
+
+def _tool_definitions(companies: list[str]) -> list[dict]:
+    """The four tools Claude can use to browse and read the corpus."""
+    company = {"type": "string", "enum": companies, "description": "The company, in lowercase."}
+    return [
+        _tool(
+            name="search_corpus",
+            description="Search the corpus for articles relevant to a query. Leave out company to search all companies.",
+            properties={
+                "query": {"type": "string", "description": "The search query."},
+                "company": company,
+            },
+            required=["query"],
+        ),
+        _tool(
+            name="read_article",
+            description="Read one article's title and full text, by its path.",
+            properties={
+                "path": {
+                    "type": "string",
+                    "description": "The article's path, as returned by search_corpus or list_articles.",
+                }
+            },
+            required=["path"],
+        ),
+        _tool(
+            name="list_sections",
+            description="List a company's sections, each with how many articles it holds.",
+            properties={
+                "company": company,
+            },
+            required=["company"],
+        ),
+        _tool(
+            name="list_articles",
+            description="List the titles and paths of the articles in one section.",
+            properties={
+                "company": company,
+                "section": {
+                    "type": "string",
+                    "description": (
+                        "The section whose articles to list. "
+                        "Use list_sections to find valid sections."
+                    ),
+                },
+            },
+            required=["company", "section"],
+        ),
+    ]
+
+
 def _run_tool(name: str, tool_input: dict, corpus: Corpus, index: SearchIndex) -> dict:
     """Run one of the tools Claude can ask for, and return its result."""
     if name == "search_corpus":
@@ -48,10 +113,11 @@ def triage_ticket(
     messages: list[dict] = [
         {"role": "user", "content": f"{ticket['subject']}\n\n{ticket['issue']}"}
     ]
+    tools = _tool_definitions(corpus.companies)
     tool_calls = 0
     while True:
         response = client.messages.create(
-            model=model, messages=messages, max_tokens=MAX_TOKENS
+            model=model, messages=messages, max_tokens=MAX_TOKENS, tools=tools
         )
         if response.stop_reason != "tool_use":
             answer = next(
