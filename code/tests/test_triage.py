@@ -81,3 +81,37 @@ def test_a_ticket_whose_agent_asks_for_a_ninth_tool_call_is_escalated_at_the_lim
         for block in message["content"]
     ]
     assert len(sent_results) == 8
+
+
+def test_claude_is_given_the_four_tools_with_strict_schemas_and_lowercase_companies():
+    articles = [
+        LOST_CARD,
+        article("hackerrank/screen/invite.md", section="Screen"),
+        article("claude/billing/invoices.md", section="Billing"),
+    ]
+    answer = {
+        "status": "replied",
+        "request_type": "product_issue",
+        "product_area": "general_support",
+        "response": "Call Visa Global Customer Assistance.",
+        "justification": "From the lost-card article.",
+        "sources": ["visa/support/lost-card.md"],
+    }
+    claude = FakeClaude([reply(text(json.dumps(answer)))])
+
+    triage(claude, articles=articles)
+
+    tools = {tool["name"]: tool for tool in claude.requests[0].get("tools", [])}
+    assert set(tools) == {"search_corpus", "list_sections", "list_articles", "read_article"}
+    for tool in tools.values():
+        assert tool["description"]
+        assert tool["strict"] is True
+        assert tool["input_schema"]["type"] == "object"
+        assert tool["input_schema"]["additionalProperties"] is False
+    assert tools["search_corpus"]["input_schema"]["required"] == ["query"]
+    assert tools["list_sections"]["input_schema"]["required"] == ["company"]
+    assert tools["list_articles"]["input_schema"]["required"] == ["company", "section"]
+    assert tools["read_article"]["input_schema"]["required"] == ["path"]
+    for name in ("search_corpus", "list_sections", "list_articles"):
+        company = tools[name]["input_schema"]["properties"]["company"]
+        assert sorted(company["enum"]) == ["claude", "hackerrank", "visa"]
