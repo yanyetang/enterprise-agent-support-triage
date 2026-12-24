@@ -11,7 +11,7 @@ class Corpus:
     """Built once from the loaded articles; answers browse and read requests."""
 
     def __init__(self, articles: list[Article]):
-        pass
+        self._path_to_article = {article.path: article for article in articles}
 
     def list_sections(self, company: str) -> dict:
         """A company's sections, each with how many articles it holds."""
@@ -23,4 +23,10 @@ class Corpus:
 
     def read_article(self, path: str) -> dict:
         """One article's title and full text, by its path."""
+        article = self._path_to_article.get(path)
+        if article is None:
+            return {
+                "error": f"No article at {path!r}. Use search_corpus or "
+                "list_articles to find a valid path."
+            }
         return {}
