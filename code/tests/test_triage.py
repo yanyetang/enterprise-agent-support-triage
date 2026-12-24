@@ -11,6 +11,12 @@ LOST_CARD = article(
     body="Call Visa Global Customer Assistance to block your card.",
     section="Support",
 )
+HACKERRANK_CARD = article(
+    "hackerrank/cards/lost-card.md",
+    title="Lost card for the HackerRank office",
+    body="Ask reception for a new lost card.",
+    section="Cards",
+)
 TICKET = {"issue": "I lost my card abroad. What do I do?", "subject": "Lost card", "company": "Visa"}
 
 
@@ -37,12 +43,18 @@ def test_a_ticket_that_needs_a_search_and_a_read_gets_claudes_answer_after_both_
         ]
     )
 
-    result = triage(claude)
+    result = triage(claude, articles=(LOST_CARD, HACKERRANK_CARD))
 
     assert result == answer
+    first_message = claude.requests[0]["messages"][0]["content"]
+    assert "Lost card" in first_message
+    assert "I lost my card abroad. What do I do?" in first_message
     search_result = last_tool_result(claude.requests[1])
+    assert search_result["type"] == "tool_result"
     assert search_result["tool_use_id"] == "call_1"
     assert "visa/support/lost-card.md" in search_result["content"]
+    assert "hackerrank/cards/lost-card.md" not in search_result["content"]
     read_result = last_tool_result(claude.requests[2])
+    assert read_result["type"] == "tool_result"
     assert read_result["tool_use_id"] == "call_2"
     assert "Call Visa Global Customer Assistance" in read_result["content"]
