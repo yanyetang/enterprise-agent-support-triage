@@ -1,5 +1,10 @@
+from pathlib import Path
+
+from agent.corpus import load_corpus
 from agent.corpus_tools import Corpus
 from tests.helpers import article
+
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 
 def test_reading_an_unknown_path_returns_an_error_naming_the_path():
@@ -38,3 +43,14 @@ def test_sections_are_listed_alphabetically_with_their_article_counts():
 
     assert result == {"sections": {"Billing": 1, "Usage": 2}}
     assert list(result["sections"]) == ["Billing", "Usage"]
+
+
+def test_the_sections_of_the_three_companies_cover_all_770_articles():
+    corpus = Corpus(load_corpus(DATA_DIR))
+
+    total = sum(
+        sum(corpus.list_sections(company)["sections"].values())
+        for company in ("hackerrank", "claude", "visa")
+    )
+
+    assert total == 770
