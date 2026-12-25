@@ -1,6 +1,11 @@
 """The corpus location and small builders shared by the tests."""
 
+import copy
+import inspect
 from pathlib import Path
+from types import SimpleNamespace
+
+from anthropic.resources.messages import Messages
 
 from agent.corpus import Article
 
@@ -15,3 +20,73 @@ def article(path, title="Untitled", body="", section="General"):
 def paths(results):
     """The paths of search results, in order."""
     return [result.path for result in results]
+
+
+def tool_call(name, tool_input, call_id):
+    """A block in which Claude asks to run a tool."""
+    return SimpleNamespace(type="tool_use", id=call_id, name=name, input=tool_input)
+
+
+def text(content):
+    """A block of text from Claude, such as the final JSON answer."""
+    return SimpleNamespace(type="text", text=content)
+
+
+def thinking():
+    """A thinking block, as models that think by default put before their text or tools."""
+    return SimpleNamespace(type="thinking", thinking="", signature="sig")
+
+
+def reply(*blocks):
+    """One reply from Claude; it stops for tools when it asked for one."""
+    asked_for_tool = any(block.type == "tool_use" for block in blocks)
+    return SimpleNamespace(
+        content=list(blocks), stop_reason="tool_use" if asked_for_tool else "end_turn"
+    )
+
+
+class FakeClaude:
+    """Stands in for anthropic.Anthropic(): plays back scripted replies, records requests."""
+
+    def __init__(self, replies):
+        self._replies = list(replies)
+        self.requests = []
+        self.messages = SimpleNamespace(create=self._create)
+
+    def _create(self, **request):
+        # Bind to the real SDK's signature, so an argument it would reject fails here too.
+        inspect.signature(Messages.create).bind(None, **request)
+        self.requests.append(copy.deepcopy(request))
+        if not self._replies:
+            raise AssertionError(f"Claude was called {len(self.requests)} times; the script has fewer replies")
+        return self._replies.pop(0)
+
+
+def first_request(claude):
+    """The first request our loop sent Claude."""
+    return claude.requests[0]
+
+
+def first_message(claude):
+    """The first message our loop sent Claude: the fenced ticket."""
+    return first_request(claude)["messages"][0]["content"]
+
+
+def system_prompt(claude):
+    """The system prompt sent with the first request; "" if none was sent."""
+    return first_request(claude).get("system", "")
+
+
+def tool_results(request):
+    """Every tool result our loop had sent Claude by the time of this request, in order."""
+    return [
+        block
+        for message in request["messages"]
+        if message["role"] == "user" and isinstance(message["content"], list)
+        for block in message["content"]
+    ]
+
+
+def last_tool_result(request):
+    """The tool result our loop sent at the end of a recorded request."""
+    return request["messages"][-1]["content"][0]

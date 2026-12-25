@@ -1,0 +1,171 @@
+"""Triage one ticket: Claude works through it with the corpus tools until it answers.
+
+The loop is ours: call Claude, run each tool it asks for, send the result back,
+and repeat until it gives the final answer, or the tool-call limit is reached.
+"""
+
+import dataclasses
+import html
+import json
+
+from agent.corpus_tools import Corpus
+from agent.prompt import SYSTEM_PROMPT
+from agent.schema import answer_schema
+from agent.search import SearchIndex
+
+MAX_TOKENS = 4000
+MAX_TOOL_CALLS = 8
+
+
+def _tool(name: str, description: str, properties: dict, required: list[str]) -> dict:
+    """Define a tool that Claude can use."""
+    return {
+        "name": name,
+        "description": description,
+        "strict": True,
+        "input_schema": {
+            "type": "object",
+            "properties": properties,
+            "required": required,
+            "additionalProperties": False,
+        },
+    }
+
+
+def _tool_definitions(companies: list[str]) -> list[dict]:
+    """The four tools Claude can use to browse and read the corpus."""
+    company = {
+        "type": "string",
+        "enum": companies,
+        "description": "The company, in lowercase.",
+    }
+    return [
+        _tool(
+            name="search_corpus",
+            description="Search the corpus for articles relevant to a query. Leave out company to search all companies.",
+            properties={
+                "query": {"type": "string", "description": "The search query."},
+                "company": company,
+            },
+            required=["query"],
+        ),
+        _tool(
+            name="read_article",
+            description="Read one article's title and full text, by its path.",
+            properties={
+                "path": {
+                    "type": "string",
+                    "description": "The article's path, as returned by search_corpus or list_articles.",
+                }
+            },
+            required=["path"],
+        ),
+        _tool(
+            name="list_sections",
+            description="List a company's sections, each with how many articles it holds.",
+            properties={
+                "company": company,
+            },
+            required=["company"],
+        ),
+        _tool(
+            name="list_articles",
+            description="List the titles and paths of the articles in one section.",
+            properties={
+                "company": company,
+                "section": {
+                    "type": "string",
+                    "description": (
+                        "The section whose articles to list. "
+                        "Use list_sections to find valid sections."
+                    ),
+                },
+            },
+            required=["company", "section"],
+        ),
+    ]
+
+
+def _run_tool(name: str, tool_input: dict, corpus: Corpus, index: SearchIndex) -> dict:
+    """Run one of the tools Claude can ask for, and return its result."""
+    if name == "search_corpus":
+        found = index.search(tool_input["query"], tool_input.get("company"))
+        return {"results": [dataclasses.asdict(result) for result in found]}
+    elif name == "read_article":
+        return corpus.read_article(tool_input["path"])
+    elif name == "list_sections":
+        return corpus.list_sections(tool_input["company"])
+    elif name == "list_articles":
+        return corpus.list_articles(tool_input["company"], tool_input["section"])
+    else:
+        return {"error": f"No tool named {name!r}."}
+
+
+def _tool_result(block, corpus: Corpus, index: SearchIndex) -> dict:
+    """Run the tool one block asks for, and wrap its result for Claude; errors are flagged."""
+    output = _run_tool(block.name, block.input, corpus, index)
+    return {
+        "type": "tool_result",
+        "tool_use_id": block.id,
+        "content": json.dumps(output),
+        "is_error": "error" in output,
+    }
+
+
+def _escalated(justification: str) -> dict:
+    """The answer for a ticket the agent could not finish: a human follows up."""
+    return {
+        "status": "escalated",
+        "request_type": "product_issue",
+        "product_area": "",
+        "response": "Thank you for contacting us. A member of our support team will follow up on your request.",
+        "justification": justification,
+        "sources": [],
+    }
+
+
+def _ticket_message(ticket: dict) -> str:
+    """The ticket fenced in <ticket> tags, its text escaped so it cannot close a tag."""
+    fields = "\n".join(
+        f"<{name}>{html.escape(ticket[name], quote=False)}</{name}>"
+        for name in ("company", "subject", "issue")
+    )
+    return f"<ticket>\n{fields}\n</ticket>"
+
+
+def _final_answer(reply) -> dict:
+    """The answer in Claude's final reply: the JSON in its text block."""
+    text = next(block.text for block in reply.content if block.type == "text")
+    return json.loads(text)
+
+
+def triage_ticket(
+    ticket: dict, client, corpus: Corpus, index: SearchIndex, model: str
+) -> dict:
+    """The six-field answer for one ticket: status, request type, area, response, justification, sources."""
+    messages: list[dict] = [{"role": "user", "content": _ticket_message(ticket)}]
+    tools = _tool_definitions(corpus.companies)
+    output_config = {
+        "format": {"type": "json_schema", "schema": answer_schema(corpus.product_areas)}
+    }
+    tool_calls = 0
+    while True:
+        reply = client.messages.create(
+            output_config=output_config,
+            model=model,
+            system=SYSTEM_PROMPT,
+            messages=messages,
+            max_tokens=MAX_TOKENS,
+            tools=tools,
+        )
+        if reply.stop_reason != "tool_use":
+            return _final_answer(reply)
+        tool_uses = [block for block in reply.content if block.type == "tool_use"]
+        if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
+            return _escalated(
+                f"Escalated: the tool-call limit ({MAX_TOOL_CALLS}) was reached before an answer was found."
+            )
+        tool_calls += len(tool_uses)
+        messages.append({"role": "assistant", "content": reply.content})
+        results = [_tool_result(block, corpus, index) for block in tool_uses]
+        messages.append({"role": "user", "content": results})
