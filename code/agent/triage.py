@@ -5,6 +5,7 @@ and repeat until it gives the final answer, or the tool-call limit is reached.
 """
 
 import dataclasses
+import html
 import json
 
 from agent.corpus_tools import Corpus
@@ -123,13 +124,20 @@ def _escalated(justification: str) -> dict:
     }
 
 
+def _ticket_message(ticket: dict) -> str:
+    """The ticket fenced in <ticket> tags, its text escaped so it cannot close a tag."""
+    fields = "\n".join(
+        f"<{name}>{html.escape(ticket[name], quote=False)}</{name}>"
+        for name in ("company", "subject", "issue")
+    )
+    return f"<ticket>\n{fields}\n</ticket>"
+
+
 def triage_ticket(
     ticket: dict, client, corpus: Corpus, index: SearchIndex, model: str
 ) -> dict:
     """The six-field answer for one ticket: status, request type, area, response, justification, sources."""
-    messages: list[dict] = [
-        {"role": "user", "content": f"{ticket['subject']}\n\n{ticket['issue']}"}
-    ]
+    messages: list[dict] = [{"role": "user", "content": _ticket_message(ticket)}]
     tools = _tool_definitions(corpus.companies)
     output_config = {
         "format": {"type": "json_schema", "schema": answer_schema(corpus.product_areas)}
