@@ -11,6 +11,7 @@ from tests.helpers import (
     last_tool_result,
     reply,
     text,
+    thinking,
     tool_call,
 )
 
@@ -268,3 +269,27 @@ def test_parallel_tool_calls_each_get_a_result_and_each_count_toward_the_limit()
     assert result["status"] == "escalated"
     assert "tool-call limit" in result["justification"]
     assert len(claude.requests) == 7
+
+
+def test_thinking_blocks_are_sent_back_and_the_answer_is_read_from_the_text_block():
+    answer = {
+        "status": "replied",
+        "request_type": "product_issue",
+        "product_area": "general_support",
+        "response": "Call Visa Global Customer Assistance to block your card.",
+        "justification": "The lost-card article gives the number to call.",
+        "sources": ["visa/support/lost-card.md"],
+    }
+    claude = FakeClaude(
+        [
+            reply(thinking(), tool_call("read_article", {"path": "visa/support/lost-card.md"}, "call_1")),
+            reply(thinking(), text(json.dumps(answer))),
+        ]
+    )
+
+    result = triage(claude)
+
+    assert result == answer
+    sent_back = claude.requests[1]["messages"][1]
+    assert sent_back["role"] == "assistant"
+    assert [block.type for block in sent_back["content"]] == ["thinking", "tool_use"]

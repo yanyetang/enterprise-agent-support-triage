@@ -32,6 +32,11 @@ def text(content):
     return SimpleNamespace(type="text", text=content)
 
 
+def thinking():
+    """A thinking block, as models that think by default put before their text or tools."""
+    return SimpleNamespace(type="thinking", thinking="", signature="sig")
+
+
 def reply(*blocks):
     """One reply from Claude; it stops for tools when it asked for one."""
     asked_for_tool = any(block.type == "tool_use" for block in blocks)
