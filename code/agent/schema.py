@@ -31,4 +31,34 @@ def product_areas(articles: list[Article]) -> list[str]:
 
 def answer_schema(areas: list[str]) -> dict:
     """The JSON schema of Claude's final answer, with product_area limited to areas."""
-    return {}
+    return {
+        "type": "object",
+        "properties": {
+            "status": {
+                "type": "string",
+                "enum": ["replied", "escalated"],
+                "description": "replied if the articles answer the ticket; escalated if a human must act.",
+            },
+            "request_type": {
+                "type": "string",
+                "enum": ["product_issue", "feature_request", "bug", "invalid"],
+                "description": "What kind of request the ticket is.",
+            },
+            "product_area": {
+                "type": "string",
+                "enum": areas,
+                "description": "The product area the ticket belongs to, or '' if none applies.",
+            },
+            "response": {
+                "type": "string",
+                "description": "The reply to the customer, based only on the articles read.",
+            },
+            "justification": {
+                "type": "string",
+                "description": "Why this status and response were chosen, for the support team.",
+            },
+            "sources": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["status", "request_type", "product_area", "response", "justification", "sources"],
+        "additionalProperties": False,
+    }

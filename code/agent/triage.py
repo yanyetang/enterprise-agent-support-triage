@@ -8,6 +8,7 @@ import dataclasses
 import json
 
 from agent.corpus_tools import Corpus
+from agent.schema import answer_schema
 from agent.search import SearchIndex
 
 MAX_TOKENS = 4000
@@ -31,7 +32,11 @@ def _tool(name: str, description: str, properties: dict, required: list[str]) ->
 
 def _tool_definitions(companies: list[str]) -> list[dict]:
     """The four tools Claude can use to browse and read the corpus."""
-    company = {"type": "string", "enum": companies, "description": "The company, in lowercase."}
+    company = {
+        "type": "string",
+        "enum": companies,
+        "description": "The company, in lowercase.",
+    }
     return [
         _tool(
             name="search_corpus",
@@ -125,10 +130,17 @@ def triage_ticket(
         {"role": "user", "content": f"{ticket['subject']}\n\n{ticket['issue']}"}
     ]
     tools = _tool_definitions(corpus.companies)
+    output_config = {
+        "format": {"type": "json_schema", "schema": answer_schema(corpus.product_areas)}
+    }
     tool_calls = 0
     while True:
         response = client.messages.create(
-            model=model, messages=messages, max_tokens=MAX_TOKENS, tools=tools
+            output_config=output_config,
+            model=model,
+            messages=messages,
+            max_tokens=MAX_TOKENS,
+            tools=tools,
         )
         if response.stop_reason != "tool_use":
             answer = next(

@@ -7,6 +7,7 @@ message Claude can act on, so a bad request never stops the run.
 from collections import Counter
 
 from agent.corpus import Article
+from agent.schema import product_areas
 
 
 class Corpus:
@@ -16,6 +17,7 @@ class Corpus:
         self._articles = articles
         self._path_to_article = {article.path: article for article in articles}
         self.companies = sorted({article.company for article in articles})
+        self.product_areas = product_areas(articles)
 
     def list_sections(self, company: str) -> dict:
         """A company's sections, each with how many articles it holds."""
