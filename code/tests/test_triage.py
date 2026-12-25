@@ -212,6 +212,9 @@ def test_claude_gets_the_policy_and_request_type_definitions_and_no_sample_ticke
     for request_type in ("product_issue", "feature_request", "bug", "invalid"):
         assert request_type in system
     assert "escalate" in system.lower()
+    assert "no article answers" in system.lower()
+    assert "never reveal" in system.lower()
+    assert "whole article" in system.lower()
     samples = DATA_DIR.parent / "support_tickets" / "sample_support_tickets.csv"
     with samples.open(encoding="utf-8", newline="") as file:
         issues = [row["Issue"] for row in csv.DictReader(file)]
