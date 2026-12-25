@@ -27,3 +27,8 @@ def _area(path: str) -> str:
 def product_areas(articles: list[Article]) -> list[str]:
     """The product-area names Claude may choose, sorted; "" means no area applies."""
     return sorted({_area(article.path) for article in articles} | {""})
+
+
+def answer_schema(areas: list[str]) -> dict:
+    """The JSON schema of Claude's final answer, with product_area limited to areas."""
+    return {}

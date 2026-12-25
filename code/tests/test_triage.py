@@ -148,3 +148,38 @@ def test_browsing_tools_run_and_an_unknown_tool_comes_back_as_an_error_result():
     unknown = last_tool_result(claude.requests[3])
     assert "delete_everything" in json.loads(unknown["content"])["error"]
     assert unknown.get("is_error") is True
+
+
+def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
+    answer = {
+        "status": "replied",
+        "request_type": "product_issue",
+        "product_area": "general_support",
+        "response": "Call Visa Global Customer Assistance to block your card.",
+        "justification": "The lost-card article gives the number to call.",
+        "sources": ["visa/support/lost-card.md"],
+    }
+    claude = FakeClaude([reply(text(json.dumps(answer)))])
+
+    triage(claude)
+
+    answer_format = claude.requests[0].get("output_config", {}).get("format", {})
+    assert answer_format.get("type") == "json_schema"
+    schema = answer_format.get("schema", {})
+    assert schema.get("type") == "object"
+    assert schema.get("additionalProperties") is False
+    assert sorted(schema.get("required", [])) == [
+        "justification",
+        "product_area",
+        "request_type",
+        "response",
+        "sources",
+        "status",
+    ]
+    fields = schema["properties"]
+    assert fields["status"]["enum"] == ["replied", "escalated"]
+    assert fields["request_type"]["enum"] == ["product_issue", "feature_request", "bug", "invalid"]
+    assert fields["product_area"]["enum"] == ["", "general_support"]
+    assert fields["response"]["type"] == "string"
+    assert fields["justification"]["type"] == "string"
+    assert fields["sources"] == {"type": "array", "items": {"type": "string"}}
