@@ -8,6 +8,7 @@ import dataclasses
 import json
 
 from agent.corpus_tools import Corpus
+from agent.prompt import SYSTEM_PROMPT
 from agent.schema import answer_schema
 from agent.search import SearchIndex
 
@@ -138,6 +139,7 @@ def triage_ticket(
         response = client.messages.create(
             output_config=output_config,
             model=model,
+            system=SYSTEM_PROMPT,
             messages=messages,
             max_tokens=MAX_TOKENS,
             tools=tools,
