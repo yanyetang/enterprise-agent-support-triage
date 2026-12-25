@@ -62,6 +62,31 @@ class FakeClaude:
         return self._replies.pop(0)
 
 
+def first_request(claude):
+    """The first request our loop sent Claude."""
+    return claude.requests[0]
+
+
+def first_message(claude):
+    """The first message our loop sent Claude: the fenced ticket."""
+    return first_request(claude)["messages"][0]["content"]
+
+
+def system_prompt(claude):
+    """The system prompt sent with the first request; "" if none was sent."""
+    return first_request(claude).get("system", "")
+
+
+def tool_results(request):
+    """Every tool result our loop had sent Claude by the time of this request, in order."""
+    return [
+        block
+        for message in request["messages"]
+        if message["role"] == "user" and isinstance(message["content"], list)
+        for block in message["content"]
+    ]
+
+
 def last_tool_result(request):
     """The tool result our loop sent at the end of a recorded request."""
     return request["messages"][-1]["content"][0]
