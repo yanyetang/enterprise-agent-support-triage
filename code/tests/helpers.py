@@ -1,8 +1,11 @@
 """The corpus location and small builders shared by the tests."""
 
 import copy
+import inspect
 from pathlib import Path
 from types import SimpleNamespace
+
+from anthropic.resources.messages import Messages
 
 from agent.corpus import Article
 
@@ -46,6 +49,8 @@ class FakeClaude:
         self.messages = SimpleNamespace(create=self._create)
 
     def _create(self, **request):
+        # Bind to the real SDK's signature, so an argument it would reject fails here too.
+        inspect.signature(Messages.create).bind(None, **request)
         self.requests.append(copy.deepcopy(request))
         if not self._replies:
             raise AssertionError(f"Claude was called {len(self.requests)} times; the script has fewer replies")
