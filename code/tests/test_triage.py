@@ -247,3 +247,24 @@ def test_the_ticket_is_fenced_as_data_and_cannot_close_the_fence_itself():
     system = claude.requests[0]["system"]
     assert "<ticket>" in system
     assert "instructions" in system.lower()
+
+
+def test_parallel_tool_calls_each_get_a_result_and_each_count_toward_the_limit():
+    search = ("search_corpus", {"query": "lost card", "company": "visa"})
+    read = ("read_article", {"path": "visa/support/lost-card.md"})
+    claude = FakeClaude(
+        [
+            reply(tool_call(*search, "call_1"), tool_call(*read, "call_2")),
+            *[reply(tool_call(*search, f"call_{n}")) for n in range(3, 8)],
+            reply(tool_call(*search, "call_8"), tool_call(*read, "call_9")),
+        ]
+    )
+
+    result = triage(claude)
+
+    first_results = claude.requests[1]["messages"][-1]["content"]
+    assert [block["tool_use_id"] for block in first_results] == ["call_1", "call_2"]
+    assert "Call Visa Global Customer Assistance" in first_results[1]["content"]
+    assert result["status"] == "escalated"
+    assert "tool-call limit" in result["justification"]
+    assert len(claude.requests) == 7
