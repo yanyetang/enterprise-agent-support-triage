@@ -6,7 +6,7 @@ match the labels in the sample tickets.
 
 from agent.corpus import Article
 
-RENAMES = {"hackerrank_community": "community", "privacy_and_legal": "privacy"}
+AREA_RENAMES = {"hackerrank_community": "community", "privacy_and_legal": "privacy"}
 
 
 def _area(path: str) -> str:
@@ -21,7 +21,7 @@ def _area(path: str) -> str:
     else:
         name = parts[1]
     name = name.replace("-", "_")
-    return RENAMES.get(name, name)
+    return AREA_RENAMES.get(name, name)
 
 
 def product_areas(articles: list[Article]) -> list[str]:
@@ -59,6 +59,13 @@ def answer_schema(areas: list[str]) -> dict:
             },
             "sources": {"type": "array", "items": {"type": "string"}},
         },
-        "required": ["status", "request_type", "product_area", "response", "justification", "sources"],
+        "required": [
+            "status",
+            "request_type",
+            "product_area",
+            "response",
+            "justification",
+            "sources",
+        ],
         "additionalProperties": False,
     }

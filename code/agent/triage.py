@@ -144,7 +144,7 @@ def triage_ticket(
     }
     tool_calls = 0
     while True:
-        response = client.messages.create(
+        reply = client.messages.create(
             output_config=output_config,
             model=model,
             system=SYSTEM_PROMPT,
@@ -152,17 +152,15 @@ def triage_ticket(
             max_tokens=MAX_TOKENS,
             tools=tools,
         )
-        if response.stop_reason != "tool_use":
-            answer = next(
-                block.text for block in response.content if block.type == "text"
-            )
+        if reply.stop_reason != "tool_use":
+            answer = next(block.text for block in reply.content if block.type == "text")
             return json.loads(answer)
-        tool_uses = [block for block in response.content if block.type == "tool_use"]
+        tool_uses = [block for block in reply.content if block.type == "tool_use"]
         if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
             return _escalated(
                 f"Escalated: the tool-call limit ({MAX_TOOL_CALLS}) was reached before an answer was found."
             )
         tool_calls += len(tool_uses)
-        messages.append({"role": "assistant", "content": response.content})
+        messages.append({"role": "assistant", "content": reply.content})
         results = [_tool_result(block, corpus, index) for block in tool_uses]
         messages.append({"role": "user", "content": results})
