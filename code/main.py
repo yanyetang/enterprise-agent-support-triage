@@ -13,14 +13,15 @@ DATA_DIR = ROOT / "data"
 TICKETS_DIR = ROOT / "support_tickets"
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Triage support tickets using the local support corpus.")
     parser.add_argument("--sample", action="store_true", help="run on sample_support_tickets.csv instead")
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
-def main() -> None:
-    args = parse_args()
+def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
+    """Triage every ticket in the tickets file and write one output row per ticket."""
+    args = parse_args(argv)
     source = TICKETS_DIR / ("sample_support_tickets.csv" if args.sample else "support_tickets.csv")
     print(f"Corpus: {DATA_DIR}")
     print(f"Tickets: {source}")
