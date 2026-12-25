@@ -133,6 +133,12 @@ def _ticket_message(ticket: dict) -> str:
     return f"<ticket>\n{fields}\n</ticket>"
 
 
+def _final_answer(reply) -> dict:
+    """The answer in Claude's final reply: the JSON in its text block."""
+    text = next(block.text for block in reply.content if block.type == "text")
+    return json.loads(text)
+
+
 def triage_ticket(
     ticket: dict, client, corpus: Corpus, index: SearchIndex, model: str
 ) -> dict:
@@ -153,8 +159,7 @@ def triage_ticket(
             tools=tools,
         )
         if reply.stop_reason != "tool_use":
-            answer = next(block.text for block in reply.content if block.type == "text")
-            return json.loads(answer)
+            return _final_answer(reply)
         tool_uses = [block for block in reply.content if block.type == "tool_use"]
         if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
             return _escalated(
