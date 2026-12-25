@@ -103,8 +103,9 @@ After the answer, Python checks that every path in `sources` was opened with `re
 
 **`product_area`:** the sample labels are corpus folder names in snake_case: `screen` (`hackerrank/screen/`), `community` (`hackerrank/hackerrank_community/`), `privacy` (`claude/privacy-and-legal/`), `conversation_management` (`claude/claude/conversation-management/`), `travel_support` and `general_support` (Visa). Two are blank (an outage ticket and a thank-you), and one is noisy (an off-topic question labelled `conversation_management`).
 
-- The allowed names are generated at startup from the folders: the top-level folders for HackerRank and Claude (with `claude/claude` expanded into its subfolders) and Visa's folders, in snake_case.
-- A small rename table, taken from the samples, maps `hackerrank_community` to `community`, `privacy_and_legal` to `privacy`, and general Visa support to `general_support`. It is fitted to very few examples.
+- The allowed names are generated at startup from the folders: the top-level folders for HackerRank and Claude, in snake_case, with `claude/claude` expanded into its subfolders. The release notes sit directly in `claude/claude` and get no area of their own.
+- A small rename table, taken from the samples, maps `hackerrank_community` to `community` and `privacy_and_legal` to `privacy`. It is fitted to very few examples.
+- Visa gets two areas instead of its folder names: `travel_support` for the travel-support articles (the file and its folder) and `general_support` for every other Visa article. Two other options were weighed: Visa's own folder names (`consumer`, `small_business` and so on), and a middle option that adds `small_business` to the two. Two names were chosen because they are the only Visa labels in the samples, and because the real Visa tickets come from cardholders whose answers (disputes, identity theft) sit under `small-business/`, so folder names would mislabel them. This is fitted to two sample labels and checked only against the wording of the real tickets, not their answers; it is revisited with the trace report in #10.
 - `""` is allowed when no area applies: chit-chat, or an outage with no company.
 - The list is an enum in the answer schema, so Claude cannot invent a name.
 
