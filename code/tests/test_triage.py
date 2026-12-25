@@ -1,9 +1,18 @@
+import csv
 import json
 
 from agent.corpus_tools import Corpus
 from agent.search import SearchIndex
 from agent.triage import triage_ticket
-from tests.helpers import FakeClaude, article, last_tool_result, reply, text, tool_call
+from tests.helpers import (
+    DATA_DIR,
+    FakeClaude,
+    article,
+    last_tool_result,
+    reply,
+    text,
+    tool_call,
+)
 
 LOST_CARD = article(
     "visa/support/lost-card.md",
@@ -183,3 +192,28 @@ def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
     assert fields["response"]["type"] == "string"
     assert fields["justification"]["type"] == "string"
     assert fields["sources"] == {"type": "array", "items": {"type": "string"}}
+
+
+def test_claude_gets_the_policy_and_request_type_definitions_and_no_sample_ticket():
+    answer = {
+        "status": "replied",
+        "request_type": "product_issue",
+        "product_area": "general_support",
+        "response": "Call Visa Global Customer Assistance to block your card.",
+        "justification": "The lost-card article gives the number to call.",
+        "sources": ["visa/support/lost-card.md"],
+    }
+    claude = FakeClaude([reply(text(json.dumps(answer)))])
+
+    triage(claude)
+
+    system = claude.requests[0].get("system", "")
+    for request_type in ("product_issue", "feature_request", "bug", "invalid"):
+        assert request_type in system
+    assert "escalate" in system.lower()
+    samples = DATA_DIR.parent / "support_tickets" / "sample_support_tickets.csv"
+    with samples.open(encoding="utf-8", newline="") as file:
+        issues = [row["Issue"] for row in csv.DictReader(file)]
+    assert len(issues) == 10
+    for issue in issues:
+        assert issue.lower() not in system.lower()
