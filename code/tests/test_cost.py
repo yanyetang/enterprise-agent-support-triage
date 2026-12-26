@@ -45,3 +45,24 @@ def test_a_haiku_prompt_over_100k_tokens_costs_the_long_prompt_prices(input_toke
     )
 
     assert request_cost("claude-haiku-5-5", counts) == pytest.approx(expected)
+
+
+def test_opus_costs_the_same_per_token_at_any_prompt_length():
+    # Claude Opus 5.5, per million tokens: input $4, output $20, 5-minute cache write $5, cache read $0.20.
+    # The prompt is 120,000 tokens: over Haiku's threshold, but Opus has no long-prompt prices.
+    counts = usage(
+        input_tokens=50_000, output_tokens=2_000, cache_creation_input_tokens=10_000, cache_read_input_tokens=60_000
+    )
+
+    # 50,000 × 4 + 2,000 × 20 + 10,000 × 5 + 60,000 × 0.20 = 302,000 per million = $0.302
+    assert request_cost("claude-opus-5-5", counts) == pytest.approx(0.302)
+
+
+def test_a_model_without_prices_stops_with_an_error_naming_the_priced_models():
+    # Pricing it at $0 would hide its cost from the budget limit.
+    with pytest.raises(ValueError) as stopped:
+        request_cost("claude-unknown", usage(input_tokens=1_000))
+
+    message = str(stopped.value)
+    assert "claude-unknown" in message
+    assert "claude-haiku-5-5" in message and "claude-opus-5-5" in message
