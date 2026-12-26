@@ -137,6 +137,8 @@ def _ticket_message(ticket: dict) -> str:
 
 def _final_answer(reply) -> dict:
     """The answer in Claude's final reply: the JSON in its text block."""
+    if reply.stop_reason == "refusal":
+        return _escalated("agent error: refusal: Claude declined to answer this ticket.")
     text = next(block.text for block in reply.content if block.type == "text")
     return json.loads(text)
 
