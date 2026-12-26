@@ -1,7 +1,6 @@
 import csv
 import json
 import os
-from pathlib import Path
 
 import anthropic
 import httpx2
@@ -28,6 +27,16 @@ def answer(n):
         "justification": f"Justification {n}.",
         "sources": [],
     }
+
+
+# One Haiku request of 10,000 input and 1,000 output tokens:
+# 10,000 × 0.10 + 1,000 × 0.50 = 1,500 per million = $0.0015.
+PER_TICKET = usage(input_tokens=10_000, output_tokens=1_000)
+
+
+def paid_claude(answers):
+    """A fake Claude that answers each ticket in one request costing $0.0015."""
+    return FakeClaude([reply(text(json.dumps(a)), usage_=PER_TICKET) for a in answers])
 
 
 def write_csv(path, rows):
@@ -193,11 +202,8 @@ def test_an_api_error_on_one_ticket_becomes_an_agent_error_row(tmp_path, capsys,
 
 def test_each_ticket_leaves_a_trace_file_and_the_run_prints_its_total(tmp_path, capsys):
     root = project(tmp_path, TICKETS)
-    # Each ticket: one Haiku request of 10,000 input and 1,000 output tokens,
-    # 10,000 × 0.10 + 1,000 × 0.50 = 1,500 per million = $0.0015.
-    claude = FakeClaude(
-        [reply(text(json.dumps(answer(n))), usage_=usage(input_tokens=10_000, output_tokens=1_000)) for n in (1, 2, 3)]
-    )
+    # Each ticket costs $0.0015 (PER_TICKET).
+    claude = paid_claude([answer(1), answer(2), answer(3)])
 
     main.main([], client=claude, root=root)
 
@@ -218,7 +224,7 @@ def test_each_ticket_leaves_a_trace_file_and_the_run_prints_its_total(tmp_path, 
 
 
 def test_the_trace_folder_is_ignored_by_git():
-    gitignore = (Path(main.__file__).resolve().parent.parent / ".gitignore").read_text().splitlines()
+    gitignore = (main.ROOT / ".gitignore").read_text().splitlines()
     assert "code/traces/" in gitignore
 
 
@@ -226,10 +232,8 @@ def test_the_run_stops_once_spending_reaches_the_budget_and_writes_no_output(tmp
     root = project(tmp_path, TICKETS)
     output = root / "support_tickets" / "output.csv"
     output.write_text("previous full run\n")
-    # Each ticket costs $0.0015 (10,000 input and 1,000 output Haiku tokens); the limit is $0.001.
-    claude = FakeClaude(
-        [reply(text(json.dumps(answer(n))), usage_=usage(input_tokens=10_000, output_tokens=1_000)) for n in (1, 2, 3)]
-    )
+    # Each ticket costs $0.0015 (PER_TICKET); the limit is $0.001.
+    claude = paid_claude([answer(1), answer(2), answer(3)])
 
     with pytest.raises(SystemExit) as stopped:
         main.main(["--max-cost", "0.001"], client=claude, root=root)
@@ -264,10 +268,8 @@ def bad_status(n):
 )
 def test_every_way_a_run_ends_prints_the_same_total_line(tmp_path, capsys, argv, answers, total):
     root = project(tmp_path, TICKETS)
-    # Each ticket: 10,000 input and 1,000 output Haiku tokens = $0.0015.
-    claude = FakeClaude(
-        [reply(text(json.dumps(a)), usage_=usage(input_tokens=10_000, output_tokens=1_000)) for a in answers]
-    )
+    # Each ticket costs $0.0015 (PER_TICKET).
+    claude = paid_claude(answers)
 
     try:
         main.main(argv, client=claude, root=root)
@@ -280,9 +282,7 @@ def test_every_way_a_run_ends_prints_the_same_total_line(tmp_path, capsys, argv,
 def test_spending_exactly_the_budget_stops_the_run(tmp_path):
     root = project(tmp_path, TICKETS)
     # The first ticket costs exactly $0.0015, the limit: reaching it is enough to stop.
-    claude = FakeClaude(
-        [reply(text(json.dumps(answer(n))), usage_=usage(input_tokens=10_000, output_tokens=1_000)) for n in (1, 2, 3)]
-    )
+    claude = paid_claude([answer(1), answer(2), answer(3)])
 
     with pytest.raises(SystemExit):
         main.main(["--max-cost", "0.0015"], client=claude, root=root)
@@ -292,11 +292,18 @@ def test_spending_exactly_the_budget_stops_the_run(tmp_path):
 
 def test_the_total_counts_cache_tokens_too(tmp_path, capsys):
     root = project(tmp_path, TICKETS)
-    # As in the tests above, each ticket uses 10,000 input and 1,000 output tokens;
+    # Each ticket uses PER_TICKET's 10,000 input and 1,000 output tokens;
     # the first also writes 2,000 and reads 3,000 cache tokens.
-    first = usage(input_tokens=10_000, output_tokens=1_000, cache_creation_input_tokens=2_000, cache_read_input_tokens=3_000)
-    plain = usage(input_tokens=10_000, output_tokens=1_000)
-    claude = FakeClaude([reply(text(json.dumps(answer(n))), usage_=t) for n, t in ((1, first), (2, plain), (3, plain))])
+    first = usage(
+        input_tokens=10_000, output_tokens=1_000, cache_creation_input_tokens=2_000, cache_read_input_tokens=3_000
+    )
+    claude = FakeClaude(
+        [
+            reply(text(json.dumps(answer(1))), usage_=first),
+            reply(text(json.dumps(answer(2))), usage_=PER_TICKET),
+            reply(text(json.dumps(answer(3))), usage_=PER_TICKET),
+        ]
+    )
 
     main.main([], client=claude, root=root)
 
