@@ -313,11 +313,11 @@ def test_the_trace_records_each_tool_call_the_answer_and_the_tokens_and_cost():
     claude = FakeClaude(
         [
             reply(tool_call("search_corpus", {"query": "lost card", "company": "visa"}, "call_1"),
-                  tokens=usage(input_tokens=1_000, output_tokens=100)),
+                  usage_=usage(input_tokens=1_000, output_tokens=100)),
             reply(tool_call("read_article", {"path": "visa/support/lost-card.md"}, "call_2"),
-                  tokens=usage(input_tokens=2_000, output_tokens=100, cache_read_input_tokens=1_000)),
+                  usage_=usage(input_tokens=2_000, output_tokens=100, cache_read_input_tokens=1_000)),
             reply(text(json.dumps(ANSWER)),
-                  tokens=usage(input_tokens=3_000, output_tokens=200, cache_creation_input_tokens=500)),
+                  usage_=usage(input_tokens=3_000, output_tokens=200, cache_creation_input_tokens=500)),
         ]
     )
 
@@ -351,7 +351,7 @@ def test_cache_counts_the_api_leaves_out_count_as_zero_tokens_and_cost():
         [
             reply(
                 text(json.dumps(ANSWER)),
-                tokens=usage(
+                usage_=usage(
                     input_tokens=1_000,
                     output_tokens=100,
                     cache_creation_input_tokens=None,

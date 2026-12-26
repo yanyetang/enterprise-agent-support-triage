@@ -47,13 +47,13 @@ def usage(input_tokens=0, output_tokens=0, cache_creation_input_tokens=0, cache_
     )
 
 
-def reply(*blocks, tokens=None):
-    """One reply from Claude; it stops for tools when it asked for one. tokens is its usage."""
+def reply(*blocks, usage_=None):
+    """One reply from Claude; it stops for tools when it asked for one. usage_ is the usage it reports."""
     asked_for_tool = any(block.type == "tool_use" for block in blocks)
     return SimpleNamespace(
         content=list(blocks),
         stop_reason="tool_use" if asked_for_tool else "end_turn",
-        usage=tokens or usage(),
+        usage=usage_ or usage(),
     )
 
 

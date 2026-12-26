@@ -196,7 +196,7 @@ def test_each_ticket_leaves_a_trace_file_and_the_run_prints_its_total(tmp_path, 
     # Each ticket: one Haiku request of 10,000 input and 1,000 output tokens,
     # 10,000 × 0.10 + 1,000 × 0.50 = 1,500 per million = $0.0015.
     claude = FakeClaude(
-        [reply(text(json.dumps(answer(n))), tokens=usage(input_tokens=10_000, output_tokens=1_000)) for n in (1, 2, 3)]
+        [reply(text(json.dumps(answer(n))), usage_=usage(input_tokens=10_000, output_tokens=1_000)) for n in (1, 2, 3)]
     )
 
     main.main([], client=claude, root=root)
@@ -228,7 +228,7 @@ def test_the_run_stops_once_spending_reaches_the_budget_and_writes_no_output(tmp
     output.write_text("previous full run\n")
     # Each ticket costs $0.0015 (10,000 input and 1,000 output Haiku tokens); the limit is $0.001.
     claude = FakeClaude(
-        [reply(text(json.dumps(answer(n))), tokens=usage(input_tokens=10_000, output_tokens=1_000)) for n in (1, 2, 3)]
+        [reply(text(json.dumps(answer(n))), usage_=usage(input_tokens=10_000, output_tokens=1_000)) for n in (1, 2, 3)]
     )
 
     with pytest.raises(SystemExit) as stopped:
@@ -238,8 +238,8 @@ def test_the_run_stops_once_spending_reaches_the_budget_and_writes_no_output(tmp
     message = str(stopped.value)
     assert "0.001" in message and "budget" in message.lower(), message
     assert output.read_text() == "previous full run\n"
-    traces = next((root / "code" / "traces").iterdir())
-    assert (traces / "ticket-01.json").is_file(), "the ticket that was run still leaves its trace"
+    trace_folder = next((root / "code" / "traces").iterdir())
+    assert (trace_folder / "ticket-01.json").is_file(), "the ticket that was run still leaves its trace"
 
 
 def test_the_budget_limit_is_one_dollar_by_default():
@@ -266,7 +266,7 @@ def test_every_way_a_run_ends_prints_the_same_total_line(tmp_path, capsys, argv,
     root = project(tmp_path, TICKETS)
     # Each ticket: 10,000 input and 1,000 output Haiku tokens = $0.0015.
     claude = FakeClaude(
-        [reply(text(json.dumps(a)), tokens=usage(input_tokens=10_000, output_tokens=1_000)) for a in answers]
+        [reply(text(json.dumps(a)), usage_=usage(input_tokens=10_000, output_tokens=1_000)) for a in answers]
     )
 
     try:
@@ -281,7 +281,7 @@ def test_spending_exactly_the_budget_stops_the_run(tmp_path):
     root = project(tmp_path, TICKETS)
     # The first ticket costs exactly $0.0015, the limit: reaching it is enough to stop.
     claude = FakeClaude(
-        [reply(text(json.dumps(answer(n))), tokens=usage(input_tokens=10_000, output_tokens=1_000)) for n in (1, 2, 3)]
+        [reply(text(json.dumps(answer(n))), usage_=usage(input_tokens=10_000, output_tokens=1_000)) for n in (1, 2, 3)]
     )
 
     with pytest.raises(SystemExit):
@@ -296,7 +296,7 @@ def test_the_total_counts_cache_tokens_too(tmp_path, capsys):
     # the first also writes 2,000 and reads 3,000 cache tokens.
     first = usage(input_tokens=10_000, output_tokens=1_000, cache_creation_input_tokens=2_000, cache_read_input_tokens=3_000)
     plain = usage(input_tokens=10_000, output_tokens=1_000)
-    claude = FakeClaude([reply(text(json.dumps(answer(n))), tokens=t) for n, t in ((1, first), (2, plain), (3, plain))])
+    claude = FakeClaude([reply(text(json.dumps(answer(n))), usage_=t) for n, t in ((1, first), (2, plain), (3, plain))])
 
     main.main([], client=claude, root=root)
 

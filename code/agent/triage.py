@@ -168,7 +168,7 @@ def _new_trace(ticket: dict, model: str) -> dict:
     }
 
 
-def _count(trace: dict, usage) -> None:
+def _add_usage(trace: dict, usage) -> None:
     """Add one reply's tokens and cost to the trace."""
     for field, count in token_counts(usage).items():
         trace["usage"][field] += count
@@ -204,7 +204,7 @@ def triage_ticket(
             )
         except anthropic.APIError as error:
             return _finish(trace, _agent_error(f"the Claude API failed ({type(error).__name__}: {error})."))
-        _count(trace, reply.usage)
+        _add_usage(trace, reply.usage)
         if reply.stop_reason != "tool_use":
             return _finish(trace, _final_answer(reply))
         tool_uses = [block for block in reply.content if block.type == "tool_use"]
