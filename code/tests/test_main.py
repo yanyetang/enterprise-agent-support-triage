@@ -24,15 +24,28 @@ def answer(n):
     }
 
 
-def project(tmp_path, tickets):
-    """A project root with the real corpus and the given tickets file."""
+def write_csv(path, rows):
+    """A CSV file whose columns are the keys of the first row."""
+    with open(path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def read_csv(path):
+    """Every line of a CSV file, header first."""
+    with open(path, newline="") as f:
+        return list(csv.reader(f))
+
+
+def project(tmp_path, tickets, sample_tickets=()):
+    """A project root with the real corpus, the tickets file and, if given, the sample tickets file."""
     (tmp_path / "data").symlink_to(DATA_DIR)
     tickets_dir = tmp_path / "support_tickets"
     tickets_dir.mkdir()
-    with open(tickets_dir / "support_tickets.csv", "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=["Issue", "Subject", "Company"])
-        writer.writeheader()
-        writer.writerows(tickets)
+    write_csv(tickets_dir / "support_tickets.csv", tickets)
+    if sample_tickets:
+        write_csv(tickets_dir / "sample_support_tickets.csv", sample_tickets)
     return tmp_path
 
 
@@ -44,11 +57,37 @@ def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path):
 
     output = root / "support_tickets" / "output.csv"
     assert output.is_file(), "no output.csv was written"
-    with open(output, newline="") as f:
-        rows = list(csv.reader(f))
-    assert rows == [
+    assert read_csv(output) == [
         HEADER,
         ["I lost my card abroad.", "Lost card", "Visa", "Response 1.", "general_support", "replied", "product_issue", "Justification 1."],
         ["How long do tests stay active?", "Test expiry", "HackerRank", "Response 2.", "general_support", "replied", "product_issue", "Justification 2."],
         ["Can Claude read PDFs?", "", "Claude", "Response 3.", "general_support", "replied", "product_issue", "Justification 3."],
     ]
+
+
+def test_sample_run_writes_only_the_sample_file(tmp_path):
+    # The sample file also carries the expected answers; the agent must read only the ticket.
+    sample = [
+        {"Issue": "My card was declined.", "Subject": "Declined", "Company": "Visa",
+         "Response": "Expected.", "Product Area": "general_support", "Status": "Replied",
+         "Request Type": "product_issue"},
+        {"Issue": "How do I reset my password?", "Subject": "", "Company": "None",
+         "Response": "Expected.", "Product Area": "", "Status": "Replied",
+         "Request Type": "product_issue"},
+    ]
+    # As many real tickets as sample ones, so reading the wrong file shows up as the wrong output.
+    root = project(tmp_path, TICKETS[:2], sample_tickets=sample)
+    real_output = root / "support_tickets" / "output.csv"
+    real_output.write_text("previous full run\n")
+    claude = FakeClaude([reply(text(json.dumps(answer(n)))) for n in (1, 2)])
+
+    main.main(["--sample"], client=claude, root=root)
+
+    sample_output = root / "code" / "runs" / "sample_output.csv"
+    assert sample_output.is_file(), "no code/runs/sample_output.csv was written"
+    assert read_csv(sample_output) == [
+        HEADER,
+        ["My card was declined.", "Declined", "Visa", "Response 1.", "general_support", "replied", "product_issue", "Justification 1."],
+        ["How do I reset my password?", "", "None", "Response 2.", "general_support", "replied", "product_issue", "Justification 2."],
+    ]
+    assert real_output.read_text() == "previous full run\n"
