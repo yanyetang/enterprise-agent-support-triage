@@ -37,17 +37,29 @@ def thinking():
     return SimpleNamespace(type="thinking", thinking="", signature="sig")
 
 
-def reply(*blocks):
-    """One reply from Claude; it stops for tools when it asked for one."""
+def usage(input_tokens=0, output_tokens=0, cache_creation_input_tokens=0, cache_read_input_tokens=0):
+    """The token counts a reply reports, as in its usage field."""
+    return SimpleNamespace(
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cache_creation_input_tokens=cache_creation_input_tokens,
+        cache_read_input_tokens=cache_read_input_tokens,
+    )
+
+
+def reply(*blocks, tokens=None):
+    """One reply from Claude; it stops for tools when it asked for one. tokens is its usage."""
     asked_for_tool = any(block.type == "tool_use" for block in blocks)
     return SimpleNamespace(
-        content=list(blocks), stop_reason="tool_use" if asked_for_tool else "end_turn"
+        content=list(blocks),
+        stop_reason="tool_use" if asked_for_tool else "end_turn",
+        usage=tokens or usage(),
     )
 
 
 def stopped(stop_reason, *blocks):
     """A reply that ended for another reason, such as refusal or max_tokens."""
-    return SimpleNamespace(content=list(blocks), stop_reason=stop_reason)
+    return SimpleNamespace(content=list(blocks), stop_reason=stop_reason, usage=usage())
 
 
 class FakeClaude:

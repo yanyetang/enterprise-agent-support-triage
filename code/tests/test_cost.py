@@ -1,18 +1,7 @@
-from types import SimpleNamespace
-
 import pytest
 
 from agent.cost import request_cost
-
-
-def usage(input_tokens=0, output_tokens=0, cache_creation_input_tokens=0, cache_read_input_tokens=0):
-    """The token counts a reply reports, as in its usage field."""
-    return SimpleNamespace(
-        input_tokens=input_tokens,
-        output_tokens=output_tokens,
-        cache_creation_input_tokens=cache_creation_input_tokens,
-        cache_read_input_tokens=cache_read_input_tokens,
-    )
+from tests.helpers import usage
 
 
 def test_known_token_counts_cost_what_the_haiku_price_list_says():

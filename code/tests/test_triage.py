@@ -20,6 +20,7 @@ from tests.helpers import (
     thinking,
     tool_call,
     tool_results,
+    usage,
 )
 
 LOST_CARD = article(
@@ -45,10 +46,17 @@ ANSWER = {
 }
 
 
-def triage(claude, articles=(LOST_CARD,), ticket=TICKET):
+def traced(claude, articles=(LOST_CARD,), ticket=TICKET):
+    """The answer and the trace for one ticket."""
     return triage_ticket(
         ticket, claude, Corpus(list(articles)), SearchIndex(list(articles)), model="claude-haiku-5-5"
     )
+
+
+def triage(claude, articles=(LOST_CARD,), ticket=TICKET):
+    """The answer for one ticket, for tests that don't look at the trace."""
+    answer, _trace = traced(claude, articles, ticket)
+    return answer
 
 
 def test_a_ticket_that_needs_a_search_and_a_read_gets_claudes_answer_after_both_tools_ran():
@@ -299,3 +307,38 @@ def test_an_error_that_is_not_from_the_api_is_not_hidden_as_an_agent_error():
 
     with pytest.raises(ValueError, match="a bug in our code"):
         triage(claude)
+
+
+def test_the_trace_records_each_tool_call_the_answer_and_the_tokens_and_cost():
+    claude = FakeClaude(
+        [
+            reply(tool_call("search_corpus", {"query": "lost card", "company": "visa"}, "call_1"),
+                  tokens=usage(input_tokens=1_000, output_tokens=100)),
+            reply(tool_call("read_article", {"path": "visa/support/lost-card.md"}, "call_2"),
+                  tokens=usage(input_tokens=2_000, output_tokens=100, cache_read_input_tokens=1_000)),
+            reply(text(json.dumps(ANSWER)),
+                  tokens=usage(input_tokens=3_000, output_tokens=200, cache_creation_input_tokens=500)),
+        ]
+    )
+
+    answer, trace = traced(claude)
+
+    assert answer == ANSWER
+    assert trace["ticket"] == TICKET
+    assert trace["model"] == "claude-haiku-5-5"
+    assert [(step["tool"], step["input"]) for step in trace["steps"]] == [
+        ("search_corpus", {"query": "lost card", "company": "visa"}),
+        ("read_article", {"path": "visa/support/lost-card.md"}),
+    ]
+    assert "visa/support/lost-card.md" in json.dumps(trace["steps"][0]["result"])
+    assert trace["steps"][1]["result"]["body"] == "Call Visa Global Customer Assistance to block your card."
+    assert trace["answer"] == ANSWER
+    # Summed over the three requests.
+    assert trace["usage"] == {
+        "input_tokens": 6_000,
+        "output_tokens": 400,
+        "cache_creation_input_tokens": 500,
+        "cache_read_input_tokens": 1_000,
+    }
+    # Haiku 5.5: 6,000 × 0.10 + 400 × 0.50 + 500 × 0.125 + 1,000 × 0.01 = 872.5 per million
+    assert trace["cost"] == pytest.approx(0.0008725)
