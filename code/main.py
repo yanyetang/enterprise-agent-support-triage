@@ -18,7 +18,7 @@ from agent.corpus import load_corpus
 from agent.corpus_tools import Corpus
 from agent.schema import REQUEST_TYPES, STATUSES
 from agent.search import SearchIndex
-from agent.triage import triage_ticket
+from agent.triage import is_agent_error, triage_ticket
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL = "claude-haiku-5-5"
@@ -122,7 +122,7 @@ def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     validate_rows(rows, corpus.product_areas)
     destination.parent.mkdir(parents=True, exist_ok=True)
     write_rows(destination, rows)
-    errors = sum(1 for row in rows if row["justification"].startswith("agent error:"))
+    errors = sum(1 for row in rows if is_agent_error(row))
     print(
         f"Wrote {destination}: {errors} of {len(rows)} tickets ended in an agent error."
     )
