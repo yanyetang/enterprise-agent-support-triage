@@ -220,3 +220,27 @@ def test_each_ticket_leaves_a_trace_file_and_the_run_prints_its_total(tmp_path, 
 def test_the_trace_folder_is_ignored_by_git():
     gitignore = (Path(main.__file__).resolve().parent.parent / ".gitignore").read_text().splitlines()
     assert "code/traces/" in gitignore
+
+
+def test_the_run_stops_once_spending_reaches_the_budget_and_writes_no_output(tmp_path):
+    root = project(tmp_path, TICKETS)
+    output = root / "support_tickets" / "output.csv"
+    output.write_text("previous full run\n")
+    # Each ticket costs $0.0015 (10,000 input and 1,000 output Haiku tokens); the limit is $0.001.
+    claude = FakeClaude(
+        [reply(text(json.dumps(answer(n))), tokens=usage(input_tokens=10_000, output_tokens=1_000)) for n in (1, 2, 3)]
+    )
+
+    with pytest.raises(SystemExit) as stopped:
+        main.main(["--max-cost", "0.001"], client=claude, root=root)
+
+    assert len(claude.requests) == 1, "no ticket is sent once the budget is reached"
+    message = str(stopped.value)
+    assert "0.001" in message and "budget" in message.lower(), message
+    assert output.read_text() == "previous full run\n"
+    traces = next((root / "code" / "traces").iterdir())
+    assert (traces / "ticket-01.json").is_file(), "the ticket that was run still leaves its trace"
+
+
+def test_the_budget_limit_is_one_dollar_by_default():
+    assert main.parse_args([]).max_cost == 1.0
