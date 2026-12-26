@@ -122,6 +122,10 @@ def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     validate_rows(rows, corpus.product_areas)
     destination.parent.mkdir(parents=True, exist_ok=True)
     write_rows(destination, rows)
+    errors = sum(1 for row in rows if row["justification"].startswith("agent error:"))
+    print(
+        f"Wrote {destination}: {errors} of {len(rows)} tickets ended in an agent error."
+    )
 
 
 if __name__ == "__main__":
