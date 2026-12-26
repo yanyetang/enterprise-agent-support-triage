@@ -288,3 +288,18 @@ def test_spending_exactly_the_budget_stops_the_run(tmp_path):
         main.main(["--max-cost", "0.0015"], client=claude, root=root)
 
     assert len(claude.requests) == 1
+
+
+def test_the_total_counts_cache_tokens_too(tmp_path, capsys):
+    root = project(tmp_path, TICKETS)
+    # As in the tests above, each ticket uses 10,000 input and 1,000 output tokens;
+    # the first also writes 2,000 and reads 3,000 cache tokens.
+    first = usage(input_tokens=10_000, output_tokens=1_000, cache_creation_input_tokens=2_000, cache_read_input_tokens=3_000)
+    plain = usage(input_tokens=10_000, output_tokens=1_000)
+    claude = FakeClaude([reply(text(json.dumps(answer(n))), tokens=t) for n, t in ((1, first), (2, plain), (3, plain))])
+
+    main.main([], client=claude, root=root)
+
+    # 3 × 11,000 + 2,000 + 3,000 = 38,000 tokens.
+    # $0.0045 + (2,000 × 0.125 + 3,000 × 0.01 = 280 per million, $0.00028) = $0.00478.
+    assert "Total: 38,000 tokens, $0.0048" in capsys.readouterr().out
