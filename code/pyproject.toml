@@ -21,3 +21,7 @@ package = false
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff]
+# The project's own code (agent, main, tests) lives here, so imports sort the same from any folder.
+src = ["."]

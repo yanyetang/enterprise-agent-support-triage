@@ -7,7 +7,7 @@ import httpx2
 import pytest
 
 import main
-from tests.helpers import DATA_DIR, FakeClaude, reply, text
+from tests.helpers import DATA_DIR, FakeClaude, reply, text, usage
 
 HEADER = ["issue", "subject", "company", "response", "product_area", "status", "request_type", "justification"]
 TICKETS = [
@@ -27,6 +27,16 @@ def answer(n):
         "justification": f"Justification {n}.",
         "sources": [],
     }
+
+
+# One Haiku request of 10,000 input and 1,000 output tokens:
+# 10,000 × 0.10 + 1,000 × 0.50 = 1,500 per million = $0.0015.
+PER_TICKET = usage(input_tokens=10_000, output_tokens=1_000)
+
+
+def paid_claude(answers):
+    """A fake Claude that answers each ticket in one request costing $0.0015."""
+    return FakeClaude([reply(text(json.dumps(a)), usage_=PER_TICKET) for a in answers])
 
 
 def write_csv(path, rows):
@@ -188,3 +198,115 @@ def test_an_api_error_on_one_ticket_becomes_an_agent_error_row(tmp_path, capsys,
     assert type(api_error).__name__ in failed["justification"], "the justification should name the error"
     assert failed["response"].strip(), "an escalated row still tells the customer what happens next"
     assert "1 of 3 tickets ended in an agent error" in capsys.readouterr().out
+
+
+def test_each_ticket_leaves_a_trace_file_and_the_run_prints_its_total(tmp_path, capsys):
+    root = project(tmp_path, TICKETS)
+    # Each ticket costs $0.0015 (PER_TICKET).
+    claude = paid_claude([answer(1), answer(2), answer(3)])
+
+    main.main([], client=claude, root=root)
+
+    traces = root / "code" / "traces"
+    assert traces.is_dir(), "no code/traces folder was written"
+    runs = list(traces.iterdir())
+    assert len(runs) == 1, "one folder per run"
+    files = sorted(path.name for path in runs[0].iterdir())
+    assert files == ["ticket-01.json", "ticket-02.json", "ticket-03.json"]
+    second = json.loads((runs[0] / "ticket-02.json").read_text())
+    assert second["ticket"]["issue"] == TICKETS[1]["Issue"]
+    assert second["answer"]["response"] == "Response 2."
+    assert second["usage"]["input_tokens"] == 10_000 and second["usage"]["output_tokens"] == 1_000
+    assert second["cost"] == pytest.approx(0.0015)
+    out = capsys.readouterr().out
+    assert "33,000 tokens" in out, "total tokens over the run: 3 × (10,000 + 1,000)"
+    assert "$0.0045" in out, "total cost over the run: 3 × $0.0015"
+
+
+def test_the_trace_folder_is_ignored_by_git():
+    gitignore = (main.ROOT / ".gitignore").read_text().splitlines()
+    assert "code/traces/" in gitignore
+
+
+def test_the_run_stops_once_spending_reaches_the_budget_and_writes_no_output(tmp_path):
+    root = project(tmp_path, TICKETS)
+    output = root / "support_tickets" / "output.csv"
+    output.write_text("previous full run\n")
+    # Each ticket costs $0.0015 (PER_TICKET); the limit is $0.001.
+    claude = paid_claude([answer(1), answer(2), answer(3)])
+
+    with pytest.raises(SystemExit) as stopped:
+        main.main(["--max-cost", "0.001"], client=claude, root=root)
+
+    assert len(claude.requests) == 1, "no ticket is sent once the budget is reached"
+    message = str(stopped.value)
+    assert "0.001" in message and "budget" in message.lower(), message
+    assert output.read_text() == "previous full run\n"
+    trace_folder = next((root / "code" / "traces").iterdir())
+    assert (trace_folder / "ticket-01.json").is_file(), "the ticket that was run still leaves its trace"
+
+
+def test_the_budget_limit_is_one_dollar_by_default():
+    assert main.parse_args([]).max_cost == 1.0
+
+
+def bad_status(n):
+    """An answer the final validation rejects."""
+    return answer(n) | {"status": "pending"}
+
+
+@pytest.mark.parametrize(
+    "argv, answers, total",
+    [
+        ([], [answer(1), answer(2), answer(3)], "Total: 33,000 tokens, $0.0045"),
+        # The budget stops the run after the first ticket.
+        (["--max-cost", "0.001"], [answer(1), answer(2), answer(3)], "Total: 11,000 tokens, $0.0015"),
+        # Every ticket runs, then validation stops the run.
+        ([], [answer(1), bad_status(2), answer(3)], "Total: 33,000 tokens, $0.0045"),
+    ],
+    ids=["finished", "budget-stop", "validation-stop"],
+)
+def test_every_way_a_run_ends_prints_the_same_total_line(tmp_path, capsys, argv, answers, total):
+    root = project(tmp_path, TICKETS)
+    # Each ticket costs $0.0015 (PER_TICKET).
+    claude = paid_claude(answers)
+
+    try:
+        main.main(argv, client=claude, root=root)
+    except SystemExit:
+        pass
+
+    assert total in capsys.readouterr().out
+
+
+def test_spending_exactly_the_budget_stops_the_run(tmp_path):
+    root = project(tmp_path, TICKETS)
+    # The first ticket costs exactly $0.0015, the limit: reaching it is enough to stop.
+    claude = paid_claude([answer(1), answer(2), answer(3)])
+
+    with pytest.raises(SystemExit):
+        main.main(["--max-cost", "0.0015"], client=claude, root=root)
+
+    assert len(claude.requests) == 1
+
+
+def test_the_total_counts_cache_tokens_too(tmp_path, capsys):
+    root = project(tmp_path, TICKETS)
+    # Each ticket uses PER_TICKET's 10,000 input and 1,000 output tokens;
+    # the first also writes 2,000 and reads 3,000 cache tokens.
+    first = usage(
+        input_tokens=10_000, output_tokens=1_000, cache_creation_input_tokens=2_000, cache_read_input_tokens=3_000
+    )
+    claude = FakeClaude(
+        [
+            reply(text(json.dumps(answer(1))), usage_=first),
+            reply(text(json.dumps(answer(2))), usage_=PER_TICKET),
+            reply(text(json.dumps(answer(3))), usage_=PER_TICKET),
+        ]
+    )
+
+    main.main([], client=claude, root=root)
+
+    # 3 × 11,000 + 2,000 + 3,000 = 38,000 tokens.
+    # $0.0045 + (2,000 × 0.125 + 3,000 × 0.01 = 280 per million, $0.00028) = $0.00478.
+    assert "Total: 38,000 tokens, $0.0048" in capsys.readouterr().out

@@ -7,8 +7,10 @@ Usage (from the repository root):
 
 import argparse
 import csv
+import json
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import anthropic
@@ -46,6 +48,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--sample",
         action="store_true",
         help="run on sample_support_tickets.csv instead",
+    )
+    parser.add_argument(
+        "--max-cost",
+        type=float,
+        default=1.0,
+        help="stop the run, writing no output, once spending reaches this many US dollars (default: 1)",
     )
     return parser.parse_args(argv)
 
@@ -103,6 +111,39 @@ def make_client(root: Path) -> anthropic.Anthropic:
     return anthropic.Anthropic(api_key=key)
 
 
+def new_trace_folder(root: Path) -> Path:
+    """A folder for this run's traces, named by its start time, under code/traces (which git ignores)."""
+    folder = root / "code" / "traces" / datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def write_trace(folder: Path, n: int, trace: dict) -> None:
+    """Save one ticket's trace as ticket-NN.json, numbered in input order."""
+    text = json.dumps(trace, indent=2, ensure_ascii=False)
+    (folder / f"ticket-{n:02d}.json").write_text(text, encoding="utf-8")
+
+
+def run_tickets(
+    tickets: list[dict], client, corpus: Corpus, index: SearchIndex, trace_folder: Path, max_cost: float
+) -> tuple[list[dict], int, float, bool]:
+    """Triage each ticket in order, saving its trace.
+
+    Returns the output rows, total tokens, total cost, and whether spending reached
+    max_cost; once it does, no further ticket is sent.
+    """
+    rows, tokens, cost = [], 0, 0.0
+    for n, ticket in enumerate(tickets, start=1):
+        answer, trace = triage_ticket(ticket, client, corpus, index, MODEL)
+        write_trace(trace_folder, n, trace)
+        rows.append({**ticket, **answer})
+        tokens += sum(trace["usage"].values())
+        cost += trace["cost"]
+        if cost >= max_cost:
+            return rows, tokens, cost, True
+    return rows, tokens, cost, False
+
+
 def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     """Triage every ticket in the tickets file and write one output row per ticket."""
     args = parse_args(argv)
@@ -115,10 +156,17 @@ def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     client = client or make_client(root)
     articles = load_corpus(root / "data")
     corpus, index = Corpus(articles), SearchIndex(articles)
-    rows = [
-        ticket | triage_ticket(ticket, client, corpus, index, MODEL)
-        for ticket in read_tickets(source)
-    ]
+    trace_folder = new_trace_folder(root)
+    tickets = read_tickets(source)
+    rows, tokens, cost, budget_reached = run_tickets(
+        tickets, client, corpus, index, trace_folder, args.max_cost
+    )
+    print(f"Total: {tokens:,} tokens, ${cost:.4f}; traces in {trace_folder}")
+    if budget_reached:
+        sys.exit(
+            f"Stopped: the budget of ${args.max_cost:.4f} was reached after {len(rows)} tickets; "
+            "no output was written."
+        )
     validate_rows(rows, corpus.product_areas)
     destination.parent.mkdir(parents=True, exist_ok=True)
     write_rows(destination, rows)

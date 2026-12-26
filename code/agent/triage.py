@@ -11,6 +11,7 @@ import json
 import anthropic
 
 from agent.corpus_tools import Corpus
+from agent.cost import USAGE_FIELDS, request_cost, token_counts
 from agent.prompt import SYSTEM_PROMPT
 from agent.schema import answer_schema
 from agent.search import SearchIndex
@@ -104,9 +105,8 @@ def _run_tool(name: str, tool_input: dict, corpus: Corpus, index: SearchIndex) -
         return {"error": f"No tool named {name!r}."}
 
 
-def _tool_result(block, corpus: Corpus, index: SearchIndex) -> dict:
-    """Run the tool one block asks for, and wrap its result for Claude; errors are flagged."""
-    output = _run_tool(block.name, block.input, corpus, index)
+def _tool_result(block, output: dict) -> dict:
+    """Wrap one tool's output for Claude, as the answer to the block that asked for it; errors are flagged."""
     return {
         "type": "tool_result",
         "tool_use_id": block.id,
@@ -156,10 +156,36 @@ def _final_answer(reply) -> dict:
     return json.loads(text)
 
 
+def _new_trace(ticket: dict, model: str) -> dict:
+    """An empty trace for one ticket: steps, answer, tokens and cost are filled in as it runs."""
+    return {
+        "ticket": ticket,
+        "model": model,
+        "steps": [],
+        "answer": None,
+        "usage": dict.fromkeys(USAGE_FIELDS, 0),
+        "cost": 0.0,
+    }
+
+
+def _add_usage(trace: dict, usage) -> None:
+    """Add one reply's tokens and cost to the trace."""
+    for field, count in token_counts(usage).items():
+        trace["usage"][field] += count
+    trace["cost"] += request_cost(trace["model"], usage)
+
+
+def _finish(trace: dict, answer: dict) -> tuple[dict, dict]:
+    """The answer and the completed trace."""
+    trace["answer"] = answer
+    return answer, trace
+
+
 def triage_ticket(
     ticket: dict, client, corpus: Corpus, index: SearchIndex, model: str
-) -> dict:
-    """The six-field answer for one ticket: status, request type, area, response, justification, sources."""
+) -> tuple[dict, dict]:
+    """The six-field answer for one ticket, and its trace: tool calls, answer, tokens and cost."""
+    trace = _new_trace(ticket, model)
     messages: list[dict] = [{"role": "user", "content": _ticket_message(ticket)}]
     tools = _tool_definitions(corpus.companies)
     output_config = {
@@ -177,15 +203,21 @@ def triage_ticket(
                 tools=tools,
             )
         except anthropic.APIError as error:
-            return _agent_error(f"the Claude API failed ({type(error).__name__}: {error}).")
+            return _finish(trace, _agent_error(f"the Claude API failed ({type(error).__name__}: {error})."))
+        _add_usage(trace, reply.usage)
         if reply.stop_reason != "tool_use":
-            return _final_answer(reply)
+            return _finish(trace, _final_answer(reply))
         tool_uses = [block for block in reply.content if block.type == "tool_use"]
         if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
-            return _escalated(
-                f"Escalated: the tool-call limit ({MAX_TOOL_CALLS}) was reached before an answer was found."
+            return _finish(
+                trace,
+                _escalated(f"Escalated: the tool-call limit ({MAX_TOOL_CALLS}) was reached before an answer was found."),
             )
         tool_calls += len(tool_uses)
         messages.append({"role": "assistant", "content": reply.content})
-        results = [_tool_result(block, corpus, index) for block in tool_uses]
+        results = []
+        for block in tool_uses:
+            output = _run_tool(block.name, block.input, corpus, index)
+            trace["steps"].append({"tool": block.name, "input": block.input, "result": output})
+            results.append(_tool_result(block, output))
         messages.append({"role": "user", "content": results})
