@@ -1,5 +1,6 @@
 import csv
 import json
+import os
 
 import pytest
 
@@ -53,7 +54,8 @@ def project(tmp_path, tickets, sample_tickets=()):
 
 def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path):
     root = project(tmp_path, TICKETS)
-    claude = FakeClaude([reply(text(json.dumps(answer(n)))) for n in (1, 2, 3)])
+    blank_area = answer(3) | {"product_area": ""}  # "" is allowed: no area applies
+    claude = FakeClaude([reply(text(json.dumps(a))) for a in (answer(1), answer(2), blank_area)])
 
     main.main([], client=claude, root=root)
 
@@ -63,7 +65,7 @@ def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path):
         HEADER,
         ["I lost my card abroad.", "Lost card", "Visa", "Response 1.", "general_support", "replied", "product_issue", "Justification 1."],
         ["How long do tests stay active?", "Test expiry", "HackerRank", "Response 2.", "general_support", "replied", "product_issue", "Justification 2."],
-        ["Can Claude read PDFs?", "", "Claude", "Response 3.", "general_support", "replied", "product_issue", "Justification 3."],
+        ["Can Claude read PDFs?", "", "Claude", "Response 3.", "", "replied", "product_issue", "Justification 3."],
     ]
 
 
@@ -116,6 +118,7 @@ def test_an_invalid_row_stops_the_run_and_writes_nothing(tmp_path, field, value)
         main.main([], client=claude, root=root)
 
     assert field in str(stopped.value), "the message should name the bad field"
+    assert "row 2" in str(stopped.value), "the message should name the bad row, counting from 1"
     assert output.read_text() == "previous full run\n"
 
 
@@ -123,7 +126,7 @@ def test_without_an_api_key_the_run_stops_before_any_ticket(tmp_path, monkeypatc
     root = project(tmp_path, TICKETS)  # no .env in this root
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
 
-    def no_client():
+    def no_client(*args, **kwargs):
         raise AssertionError("a Claude client was created without an API key")
 
     monkeypatch.setattr(main.anthropic, "Anthropic", no_client)
@@ -134,3 +137,24 @@ def test_without_an_api_key_the_run_stops_before_any_ticket(tmp_path, monkeypatc
     message = str(stopped.value)
     assert "ANTHROPIC_API_KEY" in message and ".env" in message, "the message should say how to set the key"
     assert not (root / "support_tickets" / "output.csv").exists()
+
+
+def test_the_api_key_can_come_from_a_dotenv_file(tmp_path, monkeypatch):
+    root = project(tmp_path, TICKETS[:1])
+    (root / ".env").write_text("ANTHROPIC_API_KEY=key-from-dotenv\n")
+    # setenv first, so pytest restores the variable afterwards even though load_dotenv sets it directly.
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    keys_used = []
+
+    def recording_client(**kwargs):
+        # The SDK takes the key as an argument or reads it from the environment; either is fine.
+        keys_used.append(kwargs.get("api_key") or os.environ.get("ANTHROPIC_API_KEY"))
+        return FakeClaude([reply(text(json.dumps(answer(1))))])
+
+    monkeypatch.setattr(main.anthropic, "Anthropic", recording_client)
+
+    main.main([], root=root)
+
+    assert keys_used == ["key-from-dotenv"]
+    assert (root / "support_tickets" / "output.csv").is_file()
