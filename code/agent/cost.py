@@ -8,7 +8,8 @@ USAGE_FIELDS = (
     "cache_read_input_tokens",
 )
 
-# USD per million tokens: input, output, 5-minute cache write, cache read.
+# Prices are in USD per TOKENS_PER_PRICE tokens: input, output, 5-minute cache write, cache read.
+TOKENS_PER_PRICE = 1_000_000
 # From the Claude pricing page; Claude Haiku 5.5 prices are for prompts up to 100,000 tokens.
 PRICES = {
     "claude-haiku-5-5": {
@@ -40,6 +41,8 @@ LONG_PROMPT_PRICES = {
 def _prices(model: str, prompt_tokens: int) -> dict:
     """The price list that applies to one request of this model and prompt length."""
     if model not in PRICES:
+        # Stops the run on purpose: pricing an unknown model at $0 would hide its spending
+        # from the budget limit.
         raise ValueError(f"No prices for model {model!r}; priced models: {', '.join(sorted(PRICES))}.")
     if model in LONG_PROMPT_PRICES and prompt_tokens > LONG_PROMPT_TOKENS:
         return LONG_PROMPT_PRICES[model]
@@ -63,4 +66,4 @@ def request_cost(model: str, usage) -> float:
         + written * price["cache_write"]
         + read * price["cache_read"]
     )
-    return total / 1_000_000
+    return total / TOKENS_PER_PRICE
