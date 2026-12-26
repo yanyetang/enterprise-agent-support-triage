@@ -126,10 +126,11 @@ def write_trace(folder: Path, n: int, trace: dict) -> None:
 
 def run_tickets(
     tickets: list[dict], client, corpus: Corpus, index: SearchIndex, trace_folder: Path, max_cost: float
-) -> tuple[list[dict], int, float]:
-    """Triage each ticket in order, saving its trace; the output rows, total tokens and total cost.
+) -> tuple[list[dict], int, float, bool]:
+    """Triage each ticket in order, saving its trace.
 
-    Stops the run once spending reaches max_cost, before any output is written.
+    Returns the output rows, total tokens, total cost, and whether spending reached
+    max_cost; once it does, no further ticket is sent.
     """
     rows, tokens, cost = [], 0, 0.0
     for n, ticket in enumerate(tickets, start=1):
@@ -139,11 +140,8 @@ def run_tickets(
         tokens += sum(trace["usage"].values())
         cost += trace["cost"]
         if cost >= max_cost:
-            sys.exit(
-                f"Stopped: the budget of ${max_cost:.4f} was reached after {n} tickets "
-                f"(${cost:.4f} spent); no output was written. Traces are in {trace_folder}."
-            )
-    return rows, tokens, cost
+            return rows, tokens, cost, True
+    return rows, tokens, cost, False
 
 
 def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
@@ -160,8 +158,15 @@ def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     corpus, index = Corpus(articles), SearchIndex(articles)
     trace_folder = new_trace_folder(root)
     tickets = read_tickets(source)
-    rows, tokens, cost = run_tickets(tickets, client, corpus, index, trace_folder, args.max_cost)
+    rows, tokens, cost, budget_reached = run_tickets(
+        tickets, client, corpus, index, trace_folder, args.max_cost
+    )
     print(f"Total: {tokens:,} tokens, ${cost:.4f}; traces in {trace_folder}")
+    if budget_reached:
+        sys.exit(
+            f"Stopped: the budget of ${args.max_cost:.4f} was reached after {len(rows)} tickets; "
+            "no output was written."
+        )
     validate_rows(rows, corpus.product_areas)
     destination.parent.mkdir(parents=True, exist_ok=True)
     write_rows(destination, rows)
