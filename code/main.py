@@ -1,16 +1,18 @@
 """Entry point: run the support triage agent over a tickets CSV.
 
 Usage (from the repository root):
-    uv run --project code python code/main.py --sample   # sample tickets, scored against expected output
+    uv run --project code python code/main.py --sample   # sample tickets -> code/runs/sample_output.csv
     uv run --project code python code/main.py            # all tickets -> support_tickets/output.csv
 """
 
 import argparse
 import csv
+import os
 import sys
 from pathlib import Path
 
 import anthropic
+from dotenv import load_dotenv
 
 from agent.corpus import load_corpus
 from agent.corpus_tools import Corpus
@@ -31,6 +33,10 @@ HEADER = [
 ]
 STATUSES = {"replied", "escalated"}
 REQUEST_TYPES = {"product_issue", "feature_request", "bug", "invalid"}
+NO_KEY = (
+    "ANTHROPIC_API_KEY is not set. Export it in your shell, "
+    "or copy .env.example to .env in the repository root and put your key there."
+)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -68,7 +74,11 @@ def write_rows(path: Path, rows: list[dict]) -> None:
 
 def _bad_field(row: dict, areas: list[str]) -> str | None:
     """The first field of a row that may not be written, or None if the row is valid."""
-    allowed = {"status": STATUSES, "request_type": REQUEST_TYPES, "product_area": set(areas)}
+    allowed = {
+        "status": STATUSES,
+        "request_type": REQUEST_TYPES,
+        "product_area": set(areas),
+    }
     for field, values in allowed.items():
         if row[field] not in values:
             return field
@@ -86,6 +96,14 @@ def validate_rows(rows: list[dict], areas: list[str]) -> None:
             sys.exit(f"row {n}: invalid {field} {row[field]!r}; nothing was written")
 
 
+def make_client(root: Path) -> anthropic.Anthropic:
+    """The Claude client, using the API key in the environment or root/.env; stop the run otherwise."""
+    load_dotenv(root / ".env")
+    if not (key := os.environ.get("ANTHROPIC_API_KEY")):
+        sys.exit(NO_KEY)
+    return anthropic.Anthropic(api_key=key)
+
+
 def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     """Triage every ticket in the tickets file and write one output row per ticket."""
     args = parse_args(argv)
@@ -95,7 +113,7 @@ def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     else:
         source = root / "support_tickets" / "support_tickets.csv"
         destination = root / "support_tickets" / "output.csv"
-    client = client or anthropic.Anthropic()
+    client = client or make_client(root)
     articles = load_corpus(root / "data")
     corpus, index = Corpus(articles), SearchIndex(articles)
     rows = [
