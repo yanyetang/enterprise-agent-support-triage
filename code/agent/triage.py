@@ -8,6 +8,8 @@ import dataclasses
 import html
 import json
 
+import anthropic
+
 from agent.corpus_tools import Corpus
 from agent.prompt import SYSTEM_PROMPT
 from agent.schema import answer_schema
@@ -15,6 +17,7 @@ from agent.search import SearchIndex
 
 MAX_TOKENS = 4000
 MAX_TOOL_CALLS = 8
+AGENT_ERROR = "agent error:"
 
 
 def _tool(name: str, description: str, properties: dict, required: list[str]) -> dict:
@@ -124,6 +127,16 @@ def _escalated(justification: str) -> dict:
     }
 
 
+def _agent_error(reason: str) -> dict:
+    """The answer for a ticket that failed for a technical reason, labelled so the run can count it."""
+    return _escalated(f"{AGENT_ERROR} {reason}")
+
+
+def is_agent_error(answer: dict) -> bool:
+    """Whether an answer (or output row) records an agent error rather than Claude's decision."""
+    return answer["justification"].startswith(AGENT_ERROR)
+
+
 def _ticket_message(ticket: dict) -> str:
     """The ticket fenced in <ticket> tags, its text escaped so it cannot close a tag."""
     fields = "\n".join(
@@ -135,6 +148,10 @@ def _ticket_message(ticket: dict) -> str:
 
 def _final_answer(reply) -> dict:
     """The answer in Claude's final reply: the JSON in its text block."""
+    if reply.stop_reason == "refusal":
+        return _agent_error("refusal: Claude declined to answer this ticket.")
+    if reply.stop_reason != "end_turn":
+        return _agent_error(f"unexpected stop_reason {reply.stop_reason!r} in final reply.")
     text = next(block.text for block in reply.content if block.type == "text")
     return json.loads(text)
 
@@ -150,14 +167,17 @@ def triage_ticket(
     }
     tool_calls = 0
     while True:
-        reply = client.messages.create(
-            output_config=output_config,
-            model=model,
-            system=SYSTEM_PROMPT,
-            messages=messages,
-            max_tokens=MAX_TOKENS,
-            tools=tools,
-        )
+        try:
+            reply = client.messages.create(
+                output_config=output_config,
+                model=model,
+                system=SYSTEM_PROMPT,
+                messages=messages,
+                max_tokens=MAX_TOKENS,
+                tools=tools,
+            )
+        except anthropic.APIError as error:
+            return _agent_error(f"the Claude API failed ({type(error).__name__}: {error}).")
         if reply.stop_reason != "tool_use":
             return _final_answer(reply)
         tool_uses = [block for block in reply.content if block.type == "tool_use"]

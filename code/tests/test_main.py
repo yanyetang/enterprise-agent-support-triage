@@ -2,6 +2,8 @@ import csv
 import json
 import os
 
+import anthropic
+import httpx2
 import pytest
 
 import main
@@ -52,7 +54,7 @@ def project(tmp_path, tickets, sample_tickets=()):
     return tmp_path
 
 
-def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path):
+def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path, capsys):
     root = project(tmp_path, TICKETS)
     blank_area = answer(3) | {"product_area": ""}  # "" is allowed: no area applies
     claude = FakeClaude([reply(text(json.dumps(a))) for a in (answer(1), answer(2), blank_area)])
@@ -67,6 +69,7 @@ def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path):
         ["How long do tests stay active?", "Test expiry", "HackerRank", "Response 2.", "general_support", "replied", "product_issue", "Justification 2."],
         ["Can Claude read PDFs?", "", "Claude", "Response 3.", "", "replied", "product_issue", "Justification 3."],
     ]
+    assert "0 of 3 tickets ended in an agent error" in capsys.readouterr().out
 
 
 def test_sample_run_writes_only_the_sample_file(tmp_path):
@@ -158,3 +161,30 @@ def test_the_api_key_can_come_from_a_dotenv_file(tmp_path, monkeypatch):
 
     assert keys_used == ["key-from-dotenv"]
     assert (root / "support_tickets" / "output.csv").is_file()
+
+
+# What the SDK raises once its own retries are used up: no connection, or a server error.
+# httpx2 is the SDK's HTTP library; a status error needs a real response to be built.
+_REQUEST = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+API_ERRORS = [
+    anthropic.APIConnectionError(message="Connection error.", request=_REQUEST),
+    anthropic.InternalServerError("Internal server error", response=httpx2.Response(500, request=_REQUEST), body=None),
+]
+
+
+@pytest.mark.parametrize("api_error", API_ERRORS, ids=lambda error: type(error).__name__)
+def test_an_api_error_on_one_ticket_becomes_an_agent_error_row(tmp_path, capsys, api_error):
+    root = project(tmp_path, TICKETS)
+    claude = FakeClaude([reply(text(json.dumps(answer(1)))), api_error, reply(text(json.dumps(answer(3))))])
+
+    main.main([], client=claude, root=root)
+
+    rows = read_csv(root / "support_tickets" / "output.csv")
+    assert [row[0] for row in rows[1:]] == [ticket["Issue"] for ticket in TICKETS], "one row per ticket, in order"
+    assert rows[1][3] == "Response 1." and rows[3][3] == "Response 3.", "the other tickets are still answered"
+    failed = dict(zip(HEADER, rows[2]))
+    assert failed["status"] == "escalated"
+    assert failed["justification"].startswith("agent error:"), failed["justification"]
+    assert type(api_error).__name__ in failed["justification"], "the justification should name the error"
+    assert failed["response"].strip(), "an escalated row still tells the customer what happens next"
+    assert "1 of 3 tickets ended in an agent error" in capsys.readouterr().out

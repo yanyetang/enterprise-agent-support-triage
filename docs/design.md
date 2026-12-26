@@ -132,8 +132,8 @@ After the answer, Python checks that every path in `sources` was opened with `re
 
 **Output file:** `support_tickets/output.csv` with the template's header: `issue,subject,company,response,product_area,status,request_type,justification`. Values are lowercase (`replied`, `escalated`), as in the problem statement and the template; the sample file's capitalised values are not followed.
 
-- Rows are in input order, exactly one per ticket; the row count is checked before writing.
-- A ticket that fails is never dropped. An API error after the SDK's retries, a refusal, or a truncated answer becomes an escalated row with the justification `agent error: <reason>`, and the run continues.
+- Rows are in input order, exactly one per ticket. The count holds by construction, not by a check: `main` builds one row per ticket in a single list, and `triage_ticket` returns exactly one answer for every ticket, even when it fails (next point). A count check before writing could never fire, so no test could reach it.
+- A ticket that fails is never dropped. An API error after the SDK's retries, a refusal, or an answer that stops before `end_turn` (such as one truncated at `max_tokens`) becomes an escalated row with the justification `agent error: <reason>`, and the run continues. The run ends by printing how many tickets ended in an agent error. Only API errors are caught, so a bug in our own code still stops the run. An error that hits every ticket, such as a wrong key (401), is not stopped early: those calls are unbilled and fail fast, the count reads 29 of 29, and each justification names the error. A 400 can be specific to one ticket (one too long to send), so it is handled per ticket too.
 - A final validation pass checks allowed values and non-empty `response` and `justification` before writing.
 - `--sample` runs write to `code/runs/sample_output.csv`; only a full run writes `support_tickets/output.csv`.
 
@@ -146,7 +146,8 @@ After the answer, Python checks that every path in `sources` was opened with `re
 | Tool-call cap (8) | Python, loop | too many calls | escalate |
 | Grounding (`sources` were read) | Python, after the answer | ungrounded reply | one retry, then escalate |
 | Refusal, truncation, API error | Python, loop | failure | escalated `agent error` row |
-| Row count, final validation | Python, before writing | always | stop with an error |
+| Row count | by construction | always | one answer per ticket, even on failure |
+| Final validation | Python, before writing | always | stop with an error |
 
 **Model and cost:** development runs on Claude Haiku 5.5. The final model is chosen by running the 10 sample tickets on Haiku 5.5 and Opus 5.5 and comparing the traces. A rough estimate from article sizes (median about 1,200 tokens) is about 43k input tokens per ticket. For the 29 tickets that is about $0.15 on Haiku 5.5, $3 on Sonnet 5.5 and $6 on Opus 5.5 before caching; thinking tokens and retries could double it.
 
