@@ -7,8 +7,10 @@ Usage (from the repository root):
 
 import argparse
 import csv
+import json
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import anthropic
@@ -103,6 +105,19 @@ def make_client(root: Path) -> anthropic.Anthropic:
     return anthropic.Anthropic(api_key=key)
 
 
+def new_trace_folder(root: Path) -> Path:
+    """A folder for this run's traces, named by its start time, under code/traces (which git ignores)."""
+    folder = root / "code" / "traces" / datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def write_trace(folder: Path, n: int, trace: dict) -> None:
+    """Save one ticket's trace as ticket-NN.json, numbered in input order."""
+    text = json.dumps(trace, indent=2, ensure_ascii=False)
+    (folder / f"ticket-{n:02d}.json").write_text(text, encoding="utf-8")
+
+
 def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     """Triage every ticket in the tickets file and write one output row per ticket."""
     args = parse_args(argv)
@@ -115,10 +130,15 @@ def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     client = client or make_client(root)
     articles = load_corpus(root / "data")
     corpus, index = Corpus(articles), SearchIndex(articles)
-    rows = []
-    for ticket in read_tickets(source):
-        answer, _trace = triage_ticket(ticket, client, corpus, index, MODEL)
+    traces = new_trace_folder(root)
+    rows, tokens, cost = [], 0, 0.0
+    for n, ticket in enumerate(read_tickets(source), start=1):
+        answer, trace = triage_ticket(ticket, client, corpus, index, MODEL)
+        write_trace(traces, n, trace)
         rows.append({**ticket, **answer})
+        tokens += sum(trace["usage"].values())
+        cost += trace["cost"]
+    print(f"Total: {tokens:,} tokens, ${cost:.4f}; traces in {traces}")
     validate_rows(rows, corpus.product_areas)
     destination.parent.mkdir(parents=True, exist_ok=True)
     write_rows(destination, rows)
