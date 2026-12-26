@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 
 from agent.corpus import load_corpus
 from agent.corpus_tools import Corpus
+from agent.schema import REQUEST_TYPES, STATUSES
 from agent.search import SearchIndex
 from agent.triage import triage_ticket
 
@@ -31,8 +32,6 @@ HEADER = [
     "request_type",
     "justification",
 ]
-STATUSES = {"replied", "escalated"}
-REQUEST_TYPES = {"product_issue", "feature_request", "bug", "invalid"}
 NO_KEY = (
     "ANTHROPIC_API_KEY is not set. Export it in your shell, "
     "or copy .env.example to .env in the repository root and put your key there."
