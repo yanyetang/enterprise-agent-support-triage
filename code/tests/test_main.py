@@ -2,6 +2,7 @@ import csv
 import json
 import os
 
+import anthropic
 import pytest
 
 import main
@@ -158,3 +159,20 @@ def test_the_api_key_can_come_from_a_dotenv_file(tmp_path, monkeypatch):
 
     assert keys_used == ["key-from-dotenv"]
     assert (root / "support_tickets" / "output.csv").is_file()
+
+
+def test_an_api_error_on_one_ticket_becomes_an_agent_error_row(tmp_path):
+    root = project(tmp_path, TICKETS)
+    # What the SDK raises once its own retries are used up; the code never reads the request.
+    api_error = anthropic.APIConnectionError(message="Connection error.", request=None)
+    claude = FakeClaude([reply(text(json.dumps(answer(1)))), api_error, reply(text(json.dumps(answer(3))))])
+
+    main.main([], client=claude, root=root)
+
+    rows = read_csv(root / "support_tickets" / "output.csv")
+    assert [row[0] for row in rows[1:]] == [ticket["Issue"] for ticket in TICKETS], "one row per ticket, in order"
+    assert rows[1][3] == "Response 1." and rows[3][3] == "Response 3.", "the other tickets are still answered"
+    failed = dict(zip(HEADER, rows[2]))
+    assert failed["status"] == "escalated"
+    assert failed["justification"].startswith("agent error:"), failed["justification"]
+    assert failed["response"].strip(), "an escalated row still tells the customer what happens next"

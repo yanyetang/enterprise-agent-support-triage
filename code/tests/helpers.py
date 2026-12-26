@@ -46,7 +46,10 @@ def reply(*blocks):
 
 
 class FakeClaude:
-    """Stands in for anthropic.Anthropic(): plays back scripted replies, records requests."""
+    """Stands in for anthropic.Anthropic(): plays back scripted replies, records requests.
+
+    A scripted exception is raised instead of returned, as the SDK raises API errors.
+    """
 
     def __init__(self, replies):
         self._replies = list(replies)
@@ -59,7 +62,10 @@ class FakeClaude:
         self.requests.append(copy.deepcopy(request))
         if not self._replies:
             raise AssertionError(f"Claude was called {len(self.requests)} times; the script has fewer replies")
-        return self._replies.pop(0)
+        scripted = self._replies.pop(0)
+        if isinstance(scripted, Exception):
+            raise scripted
+        return scripted
 
 
 def first_request(claude):
