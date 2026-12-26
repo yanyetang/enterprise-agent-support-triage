@@ -275,3 +275,16 @@ def test_a_refusal_is_escalated_as_an_agent_error():
     assert result["justification"].startswith("agent error: refusal"), result["justification"]
     assert result["response"].strip(), "the customer still hears that a human will follow up"
     assert result["sources"] == []
+
+
+def test_an_answer_cut_off_at_the_token_limit_is_escalated_as_an_agent_error():
+    # The JSON stops mid-way, so it cannot be parsed.
+    claude = FakeClaude([stopped("max_tokens", thinking(), text('{"status": "repl'))])
+
+    result = triage(claude)
+
+    assert result["status"] == "escalated"
+    assert result["justification"].startswith("agent error:"), result["justification"]
+    assert "max_tokens" in result["justification"], "the justification should name the truncation"
+    assert result["response"].strip(), "the customer still hears that a human will follow up"
+    assert result["sources"] == []
