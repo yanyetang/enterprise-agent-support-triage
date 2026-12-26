@@ -1,6 +1,8 @@
 import csv
 import json
 
+import pytest
+
 import main
 from tests.helpers import DATA_DIR, FakeClaude, reply, text
 
@@ -91,3 +93,27 @@ def test_sample_run_writes_only_the_sample_file(tmp_path):
         ["How do I reset my password?", "", "None", "Response 2.", "general_support", "replied", "product_issue", "Justification 2."],
     ]
     assert real_output.read_text() == "previous full run\n"
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("response", ""),
+        ("justification", "   "),
+        ("status", "Replied"),
+        ("request_type", "question"),
+        ("product_area", "made_up_area"),
+    ],
+)
+def test_an_invalid_row_stops_the_run_and_writes_nothing(tmp_path, field, value):
+    root = project(tmp_path, TICKETS[:2])
+    output = root / "support_tickets" / "output.csv"
+    output.write_text("previous full run\n")
+    bad = answer(2) | {field: value}
+    claude = FakeClaude([reply(text(json.dumps(answer(1)))), reply(text(json.dumps(bad)))])
+
+    with pytest.raises(SystemExit) as stopped:
+        main.main([], client=claude, root=root)
+
+    assert field in str(stopped.value), "the message should name the bad field"
+    assert output.read_text() == "previous full run\n"
