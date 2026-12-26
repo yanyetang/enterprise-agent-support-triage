@@ -342,3 +342,32 @@ def test_the_trace_records_each_tool_call_the_answer_and_the_tokens_and_cost():
     }
     # Haiku 5.5: 6,000 × 0.10 + 400 × 0.50 + 500 × 0.125 + 1,000 × 0.01 = 872.5 per million
     assert trace["cost"] == pytest.approx(0.0008725)
+
+
+def test_cache_counts_the_api_leaves_out_count_as_zero_tokens_and_cost():
+    # The SDK reports cache_creation_input_tokens and cache_read_input_tokens as None
+    # when a request used no cache; a None must not crash the run or change the cost.
+    claude = FakeClaude(
+        [
+            reply(
+                text(json.dumps(ANSWER)),
+                tokens=usage(
+                    input_tokens=1_000,
+                    output_tokens=100,
+                    cache_creation_input_tokens=None,
+                    cache_read_input_tokens=None,
+                ),
+            )
+        ]
+    )
+
+    _answer, trace = traced(claude)
+
+    assert trace["usage"] == {
+        "input_tokens": 1_000,
+        "output_tokens": 100,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+    }
+    # Haiku 5.5: 1,000 × 0.10 + 100 × 0.50 = 150 per million
+    assert trace["cost"] == pytest.approx(0.00015)
