@@ -1,6 +1,8 @@
 import csv
 import json
 
+import pytest
+
 from agent.corpus_tools import Corpus
 from agent.search import SearchIndex
 from agent.triage import triage_ticket
@@ -277,14 +279,23 @@ def test_a_refusal_is_escalated_as_an_agent_error():
     assert result["sources"] == []
 
 
-def test_an_answer_cut_off_at_the_token_limit_is_escalated_as_an_agent_error():
+@pytest.mark.parametrize("stop_reason", ["max_tokens", "model_context_window_exceeded"])
+def test_an_answer_that_stops_before_end_turn_is_escalated_as_an_agent_error(stop_reason):
     # The JSON stops mid-way, so it cannot be parsed.
-    claude = FakeClaude([stopped("max_tokens", thinking(), text('{"status": "repl'))])
+    claude = FakeClaude([stopped(stop_reason, thinking(), text('{"status": "repl'))])
 
     result = triage(claude)
 
     assert result["status"] == "escalated"
     assert result["justification"].startswith("agent error:"), result["justification"]
-    assert "max_tokens" in result["justification"], "the justification should name the truncation"
+    assert stop_reason in result["justification"], "the justification should name why the answer stopped"
     assert result["response"].strip(), "the customer still hears that a human will follow up"
     assert result["sources"] == []
+
+
+def test_an_error_that_is_not_from_the_api_is_not_hidden_as_an_agent_error():
+    # A bug in our own code must stop the run loudly, not become a quiet escalated row.
+    claude = FakeClaude([ValueError("a bug in our code")])
+
+    with pytest.raises(ValueError, match="a bug in our code"):
+        triage(claude)
