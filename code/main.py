@@ -49,6 +49,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="run on sample_support_tickets.csv instead",
     )
+    parser.add_argument(
+        "--max-cost",
+        type=float,
+        default=1.0,
+        help="stop the run, writing no output, once spending reaches this many US dollars (default: 1)",
+    )
     return parser.parse_args(argv)
 
 
@@ -138,6 +144,11 @@ def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
         rows.append({**ticket, **answer})
         tokens += sum(trace["usage"].values())
         cost += trace["cost"]
+        if cost >= args.max_cost:
+            sys.exit(
+                f"Stopped: the budget of ${args.max_cost:.4f} was reached after {n} tickets "
+                f"(${cost:.4f} spent); no output was written. Traces are in {traces}."
+            )
     print(f"Total: {tokens:,} tokens, ${cost:.4f}; traces in {traces}")
     validate_rows(rows, corpus.product_areas)
     destination.parent.mkdir(parents=True, exist_ok=True)
