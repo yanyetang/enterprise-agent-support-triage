@@ -45,6 +45,11 @@ def reply(*blocks):
     )
 
 
+def stopped(stop_reason, *blocks):
+    """A reply that ended for another reason, such as refusal or max_tokens."""
+    return SimpleNamespace(content=list(blocks), stop_reason=stop_reason)
+
+
 class FakeClaude:
     """Stands in for anthropic.Anthropic(): plays back scripted replies, records requests.
 

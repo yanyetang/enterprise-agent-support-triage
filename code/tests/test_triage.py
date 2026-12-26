@@ -12,6 +12,7 @@ from tests.helpers import (
     first_request,
     last_tool_result,
     reply,
+    stopped,
     system_prompt,
     text,
     thinking,
@@ -262,3 +263,15 @@ def test_thinking_blocks_are_sent_back_and_the_answer_is_read_from_the_text_bloc
     sent_back = claude.requests[1]["messages"][1]
     assert sent_back["role"] == "assistant"
     assert [block.type for block in sent_back["content"]] == ["thinking", "tool_use"]
+
+
+def test_a_refusal_is_escalated_as_an_agent_error():
+    # A refusal can come with no text block at all, so there is no answer to read.
+    claude = FakeClaude([stopped("refusal")])
+
+    result = triage(claude)
+
+    assert result["status"] == "escalated"
+    assert result["justification"].startswith("agent error: refusal"), result["justification"]
+    assert result["response"].strip(), "the customer still hears that a human will follow up"
+    assert result["sources"] == []
