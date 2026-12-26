@@ -53,7 +53,7 @@ def project(tmp_path, tickets, sample_tickets=()):
     return tmp_path
 
 
-def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path):
+def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path, capsys):
     root = project(tmp_path, TICKETS)
     blank_area = answer(3) | {"product_area": ""}  # "" is allowed: no area applies
     claude = FakeClaude([reply(text(json.dumps(a))) for a in (answer(1), answer(2), blank_area)])
@@ -68,6 +68,7 @@ def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path):
         ["How long do tests stay active?", "Test expiry", "HackerRank", "Response 2.", "general_support", "replied", "product_issue", "Justification 2."],
         ["Can Claude read PDFs?", "", "Claude", "Response 3.", "", "replied", "product_issue", "Justification 3."],
     ]
+    assert "0 of 3 tickets ended in an agent error" in capsys.readouterr().out
 
 
 def test_sample_run_writes_only_the_sample_file(tmp_path):
@@ -161,7 +162,7 @@ def test_the_api_key_can_come_from_a_dotenv_file(tmp_path, monkeypatch):
     assert (root / "support_tickets" / "output.csv").is_file()
 
 
-def test_an_api_error_on_one_ticket_becomes_an_agent_error_row(tmp_path):
+def test_an_api_error_on_one_ticket_becomes_an_agent_error_row(tmp_path, capsys):
     root = project(tmp_path, TICKETS)
     # What the SDK raises once its own retries are used up; the code never reads the request.
     api_error = anthropic.APIConnectionError(message="Connection error.", request=None)
@@ -176,3 +177,4 @@ def test_an_api_error_on_one_ticket_becomes_an_agent_error_row(tmp_path):
     assert failed["status"] == "escalated"
     assert failed["justification"].startswith("agent error:"), failed["justification"]
     assert failed["response"].strip(), "an escalated row still tells the customer what happens next"
+    assert "1 of 3 tickets ended in an agent error" in capsys.readouterr().out
