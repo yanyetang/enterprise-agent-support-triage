@@ -1,30 +1,127 @@
 """Entry point: run the support triage agent over a tickets CSV.
 
 Usage (from the repository root):
-    uv run --project code python code/main.py --sample   # sample tickets, scored against expected output
+    uv run --project code python code/main.py --sample   # sample tickets -> code/runs/sample_output.csv
     uv run --project code python code/main.py            # all tickets -> support_tickets/output.csv
 """
 
 import argparse
+import csv
+import os
+import sys
 from pathlib import Path
 
+import anthropic
+from dotenv import load_dotenv
+
+from agent.corpus import load_corpus
+from agent.corpus_tools import Corpus
+from agent.schema import REQUEST_TYPES, STATUSES
+from agent.search import SearchIndex
+from agent.triage import triage_ticket
+
 ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "data"
-TICKETS_DIR = ROOT / "support_tickets"
+MODEL = "claude-haiku-5-5"
+HEADER = [
+    "issue",
+    "subject",
+    "company",
+    "response",
+    "product_area",
+    "status",
+    "request_type",
+    "justification",
+]
+NO_KEY = (
+    "ANTHROPIC_API_KEY is not set. Export it in your shell, "
+    "or copy .env.example to .env in the repository root and put your key there."
+)
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Triage support tickets using the local support corpus.")
-    parser.add_argument("--sample", action="store_true", help="run on sample_support_tickets.csv instead")
-    return parser.parse_args()
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Triage support tickets using the local support corpus."
+    )
+    parser.add_argument(
+        "--sample",
+        action="store_true",
+        help="run on sample_support_tickets.csv instead",
+    )
+    return parser.parse_args(argv)
 
 
-def main() -> None:
-    args = parse_args()
-    source = TICKETS_DIR / ("sample_support_tickets.csv" if args.sample else "support_tickets.csv")
-    print(f"Corpus: {DATA_DIR}")
-    print(f"Tickets: {source}")
-    print("Agent not implemented yet.")
+def read_tickets(path: Path) -> list[dict]:
+    """The tickets in file order, with the lowercase keys triage_ticket expects."""
+    with open(path, newline="") as f:
+        return [
+            {
+                "issue": row["Issue"],
+                "subject": row["Subject"],
+                "company": row["Company"],
+            }
+            for row in csv.DictReader(f)
+        ]
+
+
+def write_rows(path: Path, rows: list[dict]) -> None:
+    """Write the template's header, then one row per ticket; extra keys such as sources are left out."""
+    with open(path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=HEADER, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _bad_field(row: dict, areas: list[str]) -> str | None:
+    """The first field of a row that may not be written, or None if the row is valid."""
+    allowed = {
+        "status": STATUSES,
+        "request_type": REQUEST_TYPES,
+        "product_area": set(areas),
+    }
+    for field, values in allowed.items():
+        if row[field] not in values:
+            return field
+    for field in ("response", "justification"):
+        if not row[field].strip():
+            return field
+    return None
+
+
+def validate_rows(rows: list[dict], areas: list[str]) -> None:
+    """Stop the run, before anything is written, if any row has a value the output may not hold."""
+    for n, row in enumerate(rows, start=1):
+        field = _bad_field(row, areas)
+        if field:
+            sys.exit(f"row {n}: invalid {field} {row[field]!r}; nothing was written")
+
+
+def make_client(root: Path) -> anthropic.Anthropic:
+    """The Claude client, using the API key in the environment or root/.env; stop the run otherwise."""
+    load_dotenv(root / ".env")
+    if not (key := os.environ.get("ANTHROPIC_API_KEY")):
+        sys.exit(NO_KEY)
+    return anthropic.Anthropic(api_key=key)
+
+
+def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
+    """Triage every ticket in the tickets file and write one output row per ticket."""
+    args = parse_args(argv)
+    if args.sample:
+        source = root / "support_tickets" / "sample_support_tickets.csv"
+        destination = root / "code" / "runs" / "sample_output.csv"
+    else:
+        source = root / "support_tickets" / "support_tickets.csv"
+        destination = root / "support_tickets" / "output.csv"
+    client = client or make_client(root)
+    articles = load_corpus(root / "data")
+    corpus, index = Corpus(articles), SearchIndex(articles)
+    rows = [
+        ticket | triage_ticket(ticket, client, corpus, index, MODEL)
+        for ticket in read_tickets(source)
+    ]
+    validate_rows(rows, corpus.product_areas)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    write_rows(destination, rows)
 
 
 if __name__ == "__main__":

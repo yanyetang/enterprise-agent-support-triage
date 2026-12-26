@@ -1,0 +1,160 @@
+import csv
+import json
+import os
+
+import pytest
+
+import main
+from tests.helpers import DATA_DIR, FakeClaude, reply, text
+
+HEADER = ["issue", "subject", "company", "response", "product_area", "status", "request_type", "justification"]
+TICKETS = [
+    {"Issue": "I lost my card abroad.", "Subject": "Lost card", "Company": "Visa"},
+    {"Issue": "How long do tests stay active?", "Subject": "Test expiry", "Company": "HackerRank"},
+    {"Issue": "Can Claude read PDFs?", "Subject": "", "Company": "Claude"},
+]
+
+
+def answer(n):
+    """A distinct final answer, so each row shows which reply it came from."""
+    return {
+        "status": "replied",
+        "request_type": "product_issue",
+        "product_area": "general_support",
+        "response": f"Response {n}.",
+        "justification": f"Justification {n}.",
+        "sources": [],
+    }
+
+
+def write_csv(path, rows):
+    """A CSV file whose columns are the keys of the first row."""
+    with open(path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def read_csv(path):
+    """Every line of a CSV file, header first."""
+    with open(path, newline="") as f:
+        return list(csv.reader(f))
+
+
+def project(tmp_path, tickets, sample_tickets=()):
+    """A project root with the real corpus, the tickets file and, if given, the sample tickets file."""
+    (tmp_path / "data").symlink_to(DATA_DIR)
+    tickets_dir = tmp_path / "support_tickets"
+    tickets_dir.mkdir()
+    write_csv(tickets_dir / "support_tickets.csv", tickets)
+    if sample_tickets:
+        write_csv(tickets_dir / "sample_support_tickets.csv", sample_tickets)
+    return tmp_path
+
+
+def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path):
+    root = project(tmp_path, TICKETS)
+    blank_area = answer(3) | {"product_area": ""}  # "" is allowed: no area applies
+    claude = FakeClaude([reply(text(json.dumps(a))) for a in (answer(1), answer(2), blank_area)])
+
+    main.main([], client=claude, root=root)
+
+    output = root / "support_tickets" / "output.csv"
+    assert output.is_file(), "no output.csv was written"
+    assert read_csv(output) == [
+        HEADER,
+        ["I lost my card abroad.", "Lost card", "Visa", "Response 1.", "general_support", "replied", "product_issue", "Justification 1."],
+        ["How long do tests stay active?", "Test expiry", "HackerRank", "Response 2.", "general_support", "replied", "product_issue", "Justification 2."],
+        ["Can Claude read PDFs?", "", "Claude", "Response 3.", "", "replied", "product_issue", "Justification 3."],
+    ]
+
+
+def test_sample_run_writes_only_the_sample_file(tmp_path):
+    # The sample file also carries the expected answers; the agent must read only the ticket.
+    sample = [
+        {"Issue": "My card was declined.", "Subject": "Declined", "Company": "Visa",
+         "Response": "Expected.", "Product Area": "general_support", "Status": "Replied",
+         "Request Type": "product_issue"},
+        {"Issue": "How do I reset my password?", "Subject": "", "Company": "None",
+         "Response": "Expected.", "Product Area": "", "Status": "Replied",
+         "Request Type": "product_issue"},
+    ]
+    # As many real tickets as sample ones, so reading the wrong file shows up as the wrong output.
+    root = project(tmp_path, TICKETS[:2], sample_tickets=sample)
+    real_output = root / "support_tickets" / "output.csv"
+    real_output.write_text("previous full run\n")
+    claude = FakeClaude([reply(text(json.dumps(answer(n)))) for n in (1, 2)])
+
+    main.main(["--sample"], client=claude, root=root)
+
+    sample_output = root / "code" / "runs" / "sample_output.csv"
+    assert sample_output.is_file(), "no code/runs/sample_output.csv was written"
+    assert read_csv(sample_output) == [
+        HEADER,
+        ["My card was declined.", "Declined", "Visa", "Response 1.", "general_support", "replied", "product_issue", "Justification 1."],
+        ["How do I reset my password?", "", "None", "Response 2.", "general_support", "replied", "product_issue", "Justification 2."],
+    ]
+    assert real_output.read_text() == "previous full run\n"
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("response", ""),
+        ("justification", "   "),
+        ("status", "Replied"),
+        ("request_type", "question"),
+        ("product_area", "made_up_area"),
+    ],
+)
+def test_an_invalid_row_stops_the_run_and_writes_nothing(tmp_path, field, value):
+    root = project(tmp_path, TICKETS[:2])
+    output = root / "support_tickets" / "output.csv"
+    output.write_text("previous full run\n")
+    bad = answer(2) | {field: value}
+    claude = FakeClaude([reply(text(json.dumps(answer(1)))), reply(text(json.dumps(bad)))])
+
+    with pytest.raises(SystemExit) as stopped:
+        main.main([], client=claude, root=root)
+
+    assert field in str(stopped.value), "the message should name the bad field"
+    assert "row 2" in str(stopped.value), "the message should name the bad row, counting from 1"
+    assert output.read_text() == "previous full run\n"
+
+
+def test_without_an_api_key_the_run_stops_before_any_ticket(tmp_path, monkeypatch):
+    root = project(tmp_path, TICKETS)  # no .env in this root
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    def no_client(*args, **kwargs):
+        raise AssertionError("a Claude client was created without an API key")
+
+    monkeypatch.setattr(main.anthropic, "Anthropic", no_client)
+
+    with pytest.raises(SystemExit) as stopped:
+        main.main([], root=root)
+
+    message = str(stopped.value)
+    assert "ANTHROPIC_API_KEY" in message and ".env" in message, "the message should say how to set the key"
+    assert not (root / "support_tickets" / "output.csv").exists()
+
+
+def test_the_api_key_can_come_from_a_dotenv_file(tmp_path, monkeypatch):
+    root = project(tmp_path, TICKETS[:1])
+    (root / ".env").write_text("ANTHROPIC_API_KEY=key-from-dotenv\n")
+    # setenv first, so pytest restores the variable afterwards even though load_dotenv sets it directly.
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    keys_used = []
+
+    def recording_client(**kwargs):
+        # The SDK takes the key as an argument or reads it from the environment; either is fine.
+        keys_used.append(kwargs.get("api_key") or os.environ.get("ANTHROPIC_API_KEY"))
+        return FakeClaude([reply(text(json.dumps(answer(1))))])
+
+    monkeypatch.setattr(main.anthropic, "Anthropic", recording_client)
+
+    main.main([], root=root)
+
+    assert keys_used == ["key-from-dotenv"]
+    assert (root / "support_tickets" / "output.csv").is_file()

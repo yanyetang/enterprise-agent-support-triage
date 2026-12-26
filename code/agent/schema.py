@@ -6,6 +6,8 @@ match the labels in the sample tickets.
 
 from agent.corpus import Article
 
+STATUSES = ("replied", "escalated")
+REQUEST_TYPES = ("product_issue", "feature_request", "bug", "invalid")
 AREA_RENAMES = {"hackerrank_community": "community", "privacy_and_legal": "privacy"}
 
 
@@ -36,12 +38,12 @@ def answer_schema(areas: list[str]) -> dict:
         "properties": {
             "status": {
                 "type": "string",
-                "enum": ["replied", "escalated"],
+                "enum": list(STATUSES),
                 "description": "replied if the articles answer the ticket; escalated if a human must act.",
             },
             "request_type": {
                 "type": "string",
-                "enum": ["product_issue", "feature_request", "bug", "invalid"],
+                "enum": list(REQUEST_TYPES),
                 "description": "What kind of request the ticket is.",
             },
             "product_area": {
