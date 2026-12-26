@@ -244,3 +244,34 @@ def test_the_run_stops_once_spending_reaches_the_budget_and_writes_no_output(tmp
 
 def test_the_budget_limit_is_one_dollar_by_default():
     assert main.parse_args([]).max_cost == 1.0
+
+
+def bad_status(n):
+    """An answer the final validation rejects."""
+    return answer(n) | {"status": "pending"}
+
+
+@pytest.mark.parametrize(
+    "argv, answers, total",
+    [
+        ([], [answer(1), answer(2), answer(3)], "Total: 33,000 tokens, $0.0045"),
+        # The budget stops the run after the first ticket.
+        (["--max-cost", "0.001"], [answer(1), answer(2), answer(3)], "Total: 11,000 tokens, $0.0015"),
+        # Every ticket runs, then validation stops the run.
+        ([], [answer(1), bad_status(2), answer(3)], "Total: 33,000 tokens, $0.0045"),
+    ],
+    ids=["finished", "budget-stop", "validation-stop"],
+)
+def test_every_way_a_run_ends_prints_the_same_total_line(tmp_path, capsys, argv, answers, total):
+    root = project(tmp_path, TICKETS)
+    # Each ticket: 10,000 input and 1,000 output Haiku tokens = $0.0015.
+    claude = FakeClaude(
+        [reply(text(json.dumps(a)), tokens=usage(input_tokens=10_000, output_tokens=1_000)) for a in answers]
+    )
+
+    try:
+        main.main(argv, client=claude, root=root)
+    except SystemExit:
+        pass
+
+    assert total in capsys.readouterr().out
