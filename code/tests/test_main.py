@@ -275,3 +275,16 @@ def test_every_way_a_run_ends_prints_the_same_total_line(tmp_path, capsys, argv,
         pass
 
     assert total in capsys.readouterr().out
+
+
+def test_spending_exactly_the_budget_stops_the_run(tmp_path):
+    root = project(tmp_path, TICKETS)
+    # The first ticket costs exactly $0.0015, the limit: reaching it is enough to stop.
+    claude = FakeClaude(
+        [reply(text(json.dumps(answer(n))), tokens=usage(input_tokens=10_000, output_tokens=1_000)) for n in (1, 2, 3)]
+    )
+
+    with pytest.raises(SystemExit):
+        main.main(["--max-cost", "0.0015"], client=claude, root=root)
+
+    assert len(claude.requests) == 1
