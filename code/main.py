@@ -65,16 +65,22 @@ def write_rows(path: Path, rows: list[dict]) -> None:
 
 def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     """Triage every ticket in the tickets file and write one output row per ticket."""
-    parse_args(argv)
+    args = parse_args(argv)
+    if args.sample:
+        source = root / "support_tickets" / "sample_support_tickets.csv"
+        destination = root / "code" / "runs" / "sample_output.csv"
+    else:
+        source = root / "support_tickets" / "support_tickets.csv"
+        destination = root / "support_tickets" / "output.csv"
     client = client or anthropic.Anthropic()
     articles = load_corpus(root / "data")
     corpus, index = Corpus(articles), SearchIndex(articles)
-    tickets_dir = root / "support_tickets"
     rows = [
         ticket | triage_ticket(ticket, client, corpus, index, MODEL)
-        for ticket in read_tickets(tickets_dir / "support_tickets.csv")
+        for ticket in read_tickets(source)
     ]
-    write_rows(tickets_dir / "output.csv", rows)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    write_rows(destination, rows)
 
 
 if __name__ == "__main__":
