@@ -8,7 +8,13 @@ PRICES = {
         "output": 0.50,
         "cache_write": 0.125,
         "cache_read": 0.01,
-    }
+    },
+    "claude-opus-5-5": {
+        "input": 4.00,
+        "output": 20.00,
+        "cache_write": 5.00,
+        "cache_read": 0.20,
+    },
 }
 
 # Models whose prompts over LONG_PROMPT_TOKENS (input, cache writes and cache reads) pay higher prices.
@@ -25,6 +31,8 @@ LONG_PROMPT_PRICES = {
 
 def _prices(model: str, prompt_tokens: int) -> dict:
     """The price list that applies to one request of this model and prompt length."""
+    if model not in PRICES:
+        raise ValueError(f"No prices for model {model!r}; priced models: {', '.join(sorted(PRICES))}.")
     if model in LONG_PROMPT_PRICES and prompt_tokens > LONG_PROMPT_TOKENS:
         return LONG_PROMPT_PRICES[model]
     return PRICES[model]
