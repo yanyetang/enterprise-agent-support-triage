@@ -124,6 +124,28 @@ def write_trace(folder: Path, n: int, trace: dict) -> None:
     (folder / f"ticket-{n:02d}.json").write_text(text, encoding="utf-8")
 
 
+def run_tickets(
+    tickets: list[dict], client, corpus: Corpus, index: SearchIndex, trace_folder: Path, max_cost: float
+) -> tuple[list[dict], int, float]:
+    """Triage each ticket in order, saving its trace; the output rows, total tokens and total cost.
+
+    Stops the run once spending reaches max_cost, before any output is written.
+    """
+    rows, tokens, cost = [], 0, 0.0
+    for n, ticket in enumerate(tickets, start=1):
+        answer, trace = triage_ticket(ticket, client, corpus, index, MODEL)
+        write_trace(trace_folder, n, trace)
+        rows.append({**ticket, **answer})
+        tokens += sum(trace["usage"].values())
+        cost += trace["cost"]
+        if cost >= max_cost:
+            sys.exit(
+                f"Stopped: the budget of ${max_cost:.4f} was reached after {n} tickets "
+                f"(${cost:.4f} spent); no output was written. Traces are in {trace_folder}."
+            )
+    return rows, tokens, cost
+
+
 def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     """Triage every ticket in the tickets file and write one output row per ticket."""
     args = parse_args(argv)
@@ -136,20 +158,10 @@ def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     client = client or make_client(root)
     articles = load_corpus(root / "data")
     corpus, index = Corpus(articles), SearchIndex(articles)
-    traces = new_trace_folder(root)
-    rows, tokens, cost = [], 0, 0.0
-    for n, ticket in enumerate(read_tickets(source), start=1):
-        answer, trace = triage_ticket(ticket, client, corpus, index, MODEL)
-        write_trace(traces, n, trace)
-        rows.append({**ticket, **answer})
-        tokens += sum(trace["usage"].values())
-        cost += trace["cost"]
-        if cost >= args.max_cost:
-            sys.exit(
-                f"Stopped: the budget of ${args.max_cost:.4f} was reached after {n} tickets "
-                f"(${cost:.4f} spent); no output was written. Traces are in {traces}."
-            )
-    print(f"Total: {tokens:,} tokens, ${cost:.4f}; traces in {traces}")
+    trace_folder = new_trace_folder(root)
+    tickets = read_tickets(source)
+    rows, tokens, cost = run_tickets(tickets, client, corpus, index, trace_folder, args.max_cost)
+    print(f"Total: {tokens:,} tokens, ${cost:.4f}; traces in {trace_folder}")
     validate_rows(rows, corpus.product_areas)
     destination.parent.mkdir(parents=True, exist_ok=True)
     write_rows(destination, rows)
