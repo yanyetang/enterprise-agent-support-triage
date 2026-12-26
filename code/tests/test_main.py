@@ -117,3 +117,20 @@ def test_an_invalid_row_stops_the_run_and_writes_nothing(tmp_path, field, value)
 
     assert field in str(stopped.value), "the message should name the bad field"
     assert output.read_text() == "previous full run\n"
+
+
+def test_without_an_api_key_the_run_stops_before_any_ticket(tmp_path, monkeypatch):
+    root = project(tmp_path, TICKETS)  # no .env in this root
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    def no_client():
+        raise AssertionError("a Claude client was created without an API key")
+
+    monkeypatch.setattr(main.anthropic, "Anthropic", no_client)
+
+    with pytest.raises(SystemExit) as stopped:
+        main.main([], root=root)
+
+    message = str(stopped.value)
+    assert "ANTHROPIC_API_KEY" in message and ".env" in message, "the message should say how to set the key"
+    assert not (root / "support_tickets" / "output.csv").exists()
