@@ -11,14 +11,34 @@ PRICES = {
     }
 }
 
+# Models whose prompts over LONG_PROMPT_TOKENS (input, cache writes and cache reads) pay higher prices.
+LONG_PROMPT_TOKENS = 100_000
+LONG_PROMPT_PRICES = {
+    "claude-haiku-5-5": {
+        "input": 0.50,
+        "output": 2.50,
+        "cache_write": 0.625,
+        "cache_read": 0.05,
+    }
+}
+
+
+def _prices(model: str, prompt_tokens: int) -> dict:
+    """The price list that applies to one request of this model and prompt length."""
+    if model in LONG_PROMPT_PRICES and prompt_tokens > LONG_PROMPT_TOKENS:
+        return LONG_PROMPT_PRICES[model]
+    return PRICES[model]
+
 
 def request_cost(model: str, usage) -> float:
     """The cost in USD of one request, from the token counts in its reply's usage."""
-    price = PRICES[model]
+    written = usage.cache_creation_input_tokens or 0
+    read = usage.cache_read_input_tokens or 0
+    price = _prices(model, usage.input_tokens + written + read)
     total = (
         usage.input_tokens * price["input"]
         + usage.output_tokens * price["output"]
-        + (usage.cache_creation_input_tokens or 0) * price["cache_write"]
-        + (usage.cache_read_input_tokens or 0) * price["cache_read"]
+        + written * price["cache_write"]
+        + read * price["cache_read"]
     )
     return total / 1_000_000
