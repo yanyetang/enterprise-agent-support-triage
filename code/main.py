@@ -7,6 +7,7 @@ Usage (from the repository root):
 
 import argparse
 import csv
+import sys
 from pathlib import Path
 
 import anthropic
@@ -28,6 +29,8 @@ HEADER = [
     "request_type",
     "justification",
 ]
+STATUSES = {"replied", "escalated"}
+REQUEST_TYPES = {"product_issue", "feature_request", "bug", "invalid"}
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -63,6 +66,26 @@ def write_rows(path: Path, rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
+def _bad_field(row: dict, areas: list[str]) -> str | None:
+    """The first field of a row that may not be written, or None if the row is valid."""
+    allowed = {"status": STATUSES, "request_type": REQUEST_TYPES, "product_area": set(areas)}
+    for field, values in allowed.items():
+        if row[field] not in values:
+            return field
+    for field in ("response", "justification"):
+        if not row[field].strip():
+            return field
+    return None
+
+
+def validate_rows(rows: list[dict], areas: list[str]) -> None:
+    """Stop the run, before anything is written, if any row has a value the output may not hold."""
+    for n, row in enumerate(rows, start=1):
+        field = _bad_field(row, areas)
+        if field:
+            sys.exit(f"row {n}: invalid {field} {row[field]!r}; nothing was written")
+
+
 def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     """Triage every ticket in the tickets file and write one output row per ticket."""
     args = parse_args(argv)
@@ -79,6 +102,7 @@ def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
         ticket | triage_ticket(ticket, client, corpus, index, MODEL)
         for ticket in read_tickets(source)
     ]
+    validate_rows(rows, corpus.product_areas)
     destination.parent.mkdir(parents=True, exist_ok=True)
     write_rows(destination, rows)
 
