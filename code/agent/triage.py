@@ -11,7 +11,7 @@ import json
 import anthropic
 
 from agent.corpus_tools import Corpus
-from agent.cost import USAGE_FIELDS, request_cost
+from agent.cost import USAGE_FIELDS, request_cost, token_counts
 from agent.prompt import SYSTEM_PROMPT
 from agent.schema import answer_schema
 from agent.search import SearchIndex
@@ -170,8 +170,8 @@ def _new_trace(ticket: dict, model: str) -> dict:
 
 def _count(trace: dict, usage) -> None:
     """Add one reply's tokens and cost to the trace."""
-    for field in USAGE_FIELDS:
-        trace["usage"][field] += getattr(usage, field) or 0
+    for field, count in token_counts(usage).items():
+        trace["usage"][field] += count
     trace["cost"] += request_cost(trace["model"], usage)
 
 

@@ -46,14 +46,20 @@ def _prices(model: str, prompt_tokens: int) -> dict:
     return PRICES[model]
 
 
+def token_counts(usage) -> dict:
+    """The four token counts in a reply's usage, by name; a count the API left out (None) is 0."""
+    return {field: getattr(usage, field) or 0 for field in USAGE_FIELDS}
+
+
 def request_cost(model: str, usage) -> float:
     """The cost in USD of one request, from the token counts in its reply's usage."""
-    written = usage.cache_creation_input_tokens or 0
-    read = usage.cache_read_input_tokens or 0
-    price = _prices(model, usage.input_tokens + written + read)
+    counts = token_counts(usage)
+    written = counts["cache_creation_input_tokens"]
+    read = counts["cache_read_input_tokens"]
+    price = _prices(model, counts["input_tokens"] + written + read)
     total = (
-        usage.input_tokens * price["input"]
-        + usage.output_tokens * price["output"]
+        counts["input_tokens"] * price["input"]
+        + counts["output_tokens"] * price["output"]
         + written * price["cache_write"]
         + read * price["cache_read"]
     )
