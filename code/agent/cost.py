@@ -1,5 +1,13 @@
 """What a run costs: token counts from each reply, priced per model."""
 
+# The token counts a reply's usage reports, in the order a trace lists them.
+USAGE_FIELDS = (
+    "input_tokens",
+    "output_tokens",
+    "cache_creation_input_tokens",
+    "cache_read_input_tokens",
+)
+
 # USD per million tokens: input, output, 5-minute cache write, cache read.
 # From the Claude pricing page; Claude Haiku 5.5 prices are for prompts up to 100,000 tokens.
 PRICES = {

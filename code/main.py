@@ -115,10 +115,10 @@ def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     client = client or make_client(root)
     articles = load_corpus(root / "data")
     corpus, index = Corpus(articles), SearchIndex(articles)
-    rows = [
-        ticket | triage_ticket(ticket, client, corpus, index, MODEL)
-        for ticket in read_tickets(source)
-    ]
+    rows = []
+    for ticket in read_tickets(source):
+        answer, _trace = triage_ticket(ticket, client, corpus, index, MODEL)
+        rows.append({**ticket, **answer})
     validate_rows(rows, corpus.product_areas)
     destination.parent.mkdir(parents=True, exist_ok=True)
     write_rows(destination, rows)
