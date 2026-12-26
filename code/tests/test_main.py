@@ -1,13 +1,14 @@
 import csv
 import json
 import os
+from pathlib import Path
 
 import anthropic
 import httpx2
 import pytest
 
 import main
-from tests.helpers import DATA_DIR, FakeClaude, reply, text
+from tests.helpers import DATA_DIR, FakeClaude, reply, text, usage
 
 HEADER = ["issue", "subject", "company", "response", "product_area", "status", "request_type", "justification"]
 TICKETS = [
@@ -188,3 +189,34 @@ def test_an_api_error_on_one_ticket_becomes_an_agent_error_row(tmp_path, capsys,
     assert type(api_error).__name__ in failed["justification"], "the justification should name the error"
     assert failed["response"].strip(), "an escalated row still tells the customer what happens next"
     assert "1 of 3 tickets ended in an agent error" in capsys.readouterr().out
+
+
+def test_each_ticket_leaves_a_trace_file_and_the_run_prints_its_total(tmp_path, capsys):
+    root = project(tmp_path, TICKETS)
+    # Each ticket: one Haiku request of 10,000 input and 1,000 output tokens,
+    # 10,000 × 0.10 + 1,000 × 0.50 = 1,500 per million = $0.0015.
+    claude = FakeClaude(
+        [reply(text(json.dumps(answer(n))), tokens=usage(input_tokens=10_000, output_tokens=1_000)) for n in (1, 2, 3)]
+    )
+
+    main.main([], client=claude, root=root)
+
+    traces = root / "code" / "traces"
+    assert traces.is_dir(), "no code/traces folder was written"
+    runs = list(traces.iterdir())
+    assert len(runs) == 1, "one folder per run"
+    files = sorted(path.name for path in runs[0].iterdir())
+    assert files == ["ticket-01.json", "ticket-02.json", "ticket-03.json"]
+    second = json.loads((runs[0] / "ticket-02.json").read_text())
+    assert second["ticket"]["issue"] == TICKETS[1]["Issue"]
+    assert second["answer"]["response"] == "Response 2."
+    assert second["usage"]["input_tokens"] == 10_000 and second["usage"]["output_tokens"] == 1_000
+    assert second["cost"] == pytest.approx(0.0015)
+    out = capsys.readouterr().out
+    assert "33,000 tokens" in out, "total tokens over the run: 3 × (10,000 + 1,000)"
+    assert "$0.0045" in out, "total cost over the run: 3 × $0.0015"
+
+
+def test_the_trace_folder_is_ignored_by_git():
+    gitignore = (Path(main.__file__).resolve().parent.parent / ".gitignore").read_text().splitlines()
+    assert "code/traces/" in gitignore
