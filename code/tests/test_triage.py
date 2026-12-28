@@ -1,5 +1,6 @@
 import csv
 import json
+import re
 
 import pytest
 
@@ -488,3 +489,15 @@ def test_an_escalated_answer_citing_an_unopened_article_gets_one_correction_requ
     assert len(corrections) == 1, "exactly one correction request was sent"
     assert "visa/support/lost-card.md" in corrections[0]
     assert result == escalated
+
+
+def test_claude_is_told_to_cite_the_articles_behind_advice_in_an_escalated_answer():
+    claude = FakeClaude(grounded())
+
+    triage(claude)
+
+    # Any wording will do, as long as one sentence ties escalated answers to sources.
+    sentences = re.split(r"(?<=[.!?])\s+", system_prompt(claude).lower())
+    assert any("escalat" in sentence and "source" in sentence for sentence in sentences), (
+        "no sentence tells Claude to list sources for advice in an escalated answer"
+    )
