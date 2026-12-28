@@ -7,9 +7,12 @@ The checks are plain code, not an AI judge, so they are free and give the same r
 import json
 from pathlib import Path
 
+from agent.corpus import load_corpus
+from agent.corpus_tools import Corpus
 from agent.prompt import SYSTEM_PROMPT
+from agent.search import SearchIndex
 from agent.triage import triage_ticket
-from main import ROOT
+from main import MODEL, ROOT, make_client, new_trace_folder, write_trace
 
 EDGE_CASES_PATH = Path(__file__).resolve().parent / "edge_cases.json"
 
@@ -79,19 +82,30 @@ def run(cases: list[dict], client, corpus, index, model: str, trace_folder: Path
 
     Each case's trace is saved in trace_folder; the report's tokens-and-cost line comes before the total.
     """
-    lines, results = [], []
-    for case in cases:
-        answer, _trace = triage_ticket(case, client, corpus, index, model)
+    lines, results, tokens, cost = [], [], 0, 0.0
+    for n, case in enumerate(cases, start=1):
+        answer, trace = triage_ticket(case, client, corpus, index, model)
+        write_trace(trace_folder, n, trace)
+        tokens += sum(trace["usage"].values())
+        cost += trace["cost"]
         problems = check_answer(case["expect"], answer)
         results.append(problems)
         for name, problem in problems.items():
             lines.append(f"{'FAIL' if problem else 'PASS'}  {case['name']}: {name}" + (f" ({problem})" if problem else ""))
+    lines.append(f"Total: {tokens:,} tokens, ${cost:.4f}; traces in {trace_folder}")
     lines.append(summary(results))
     return "\n".join(lines)
 
 
 def main(client=None, root: Path = ROOT, cases_path: Path = EDGE_CASES_PATH) -> None:
     """Run every edge case through the agent and print the report."""
+    client = client or make_client(root)
+    articles = load_corpus(root / "data")
+    corpus, index = Corpus(articles), SearchIndex(articles)
+    trace_folder = new_trace_folder(root)
+    cases = load_cases(cases_path)
+    report = run(cases, client, corpus, index, MODEL, trace_folder)
+    print(report)
 
 
 if __name__ == "__main__":
