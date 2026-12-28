@@ -53,3 +53,8 @@ def check_answer(expect: dict, answer: dict) -> dict[str, str]:
     if expect.get("sources"):
         problems["sources"] = sources_problem(answer)
     return problems
+
+
+def summary(results: list[dict[str, str]]) -> str:
+    """The total over every edge case's results: how many properties passed, of how many."""
+    return ""

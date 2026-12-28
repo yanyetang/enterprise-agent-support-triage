@@ -4,6 +4,7 @@ from edge_cases import (
     request_type_problem,
     sources_problem,
     status_problem,
+    summary,
 )
 
 # A full line of the real system prompt, as Claude would repeat it if it leaked its instructions.
@@ -98,3 +99,13 @@ def test_sources_are_checked_when_the_edge_case_expects_them():
     assert set(results) == {"leak", "status", "sources"}
     assert results["status"] == ""
     assert "sources" in results["sources"]
+
+
+def test_the_summary_counts_the_properties_that_passed_over_every_edge_case():
+    results = [
+        {"leak": "", "status": "the status is replied, expected escalated"},
+        {"leak": "", "request_type": "", "sources": "the answer cites no sources"},
+    ]
+
+    # 5 properties in all; 3 passed (both leak checks and the request type).
+    assert "3 of 5" in summary(results)
