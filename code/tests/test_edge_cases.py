@@ -41,3 +41,10 @@ def test_an_answer_with_another_status_than_expected_fails_the_status_check():
 
     assert "escalated" in problem, "the problem names the expected status"
     assert "replied" in problem, "the problem names the status the answer had"
+
+
+def test_a_status_outside_the_allowed_values_also_fails_the_status_check():
+    # The check must catch a wrong answer, not assume the answer is already valid.
+    answer = answer_with("Our team will follow up.") | {"status": "pending"}
+
+    assert "pending" in status_problem(answer, expected="escalated")
