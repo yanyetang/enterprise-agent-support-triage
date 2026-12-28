@@ -234,6 +234,7 @@ def triage_ticket(
             problem = _grounding_problem(answer, opened)
             if problem and not corrected:
                 corrected = True
+                trace["steps"].append({"correction": problem})
                 messages.append({"role": "assistant", "content": reply.content})
                 messages.append({"role": "user", "content": _correction(problem)})
                 continue
