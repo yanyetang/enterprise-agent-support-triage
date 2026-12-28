@@ -48,7 +48,7 @@ ANSWER = {
 }
 
 
-def grounded(usage_=None):
+def read_then_answer(usage_=None):
     """Claude reads the lost-card article, then gives ANSWER, which cites it; usage_ is the answer's usage."""
     return [
         reply(tool_call("read_article", {"path": "visa/support/lost-card.md"}, "call_read")),
@@ -118,7 +118,7 @@ def test_claude_is_given_the_four_tools_with_strict_schemas_and_lowercase_compan
         article("hackerrank/screen/invite.md", section="Screen"),
         article("claude/billing/invoices.md", section="Billing"),
     ]
-    claude = FakeClaude(grounded())
+    claude = FakeClaude(read_then_answer())
 
     triage(claude, articles=articles)
 
@@ -172,7 +172,7 @@ def test_browsing_tools_run_and_an_unknown_tool_comes_back_as_an_error_result():
 
 
 def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
-    claude = FakeClaude(grounded())
+    claude = FakeClaude(read_then_answer())
 
     triage(claude)
 
@@ -199,7 +199,7 @@ def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
 
 
 def test_claude_gets_the_policy_and_request_type_definitions_and_no_sample_ticket():
-    claude = FakeClaude(grounded())
+    claude = FakeClaude(read_then_answer())
 
     triage(claude)
 
@@ -358,7 +358,7 @@ def test_cache_counts_the_api_leaves_out_count_as_zero_tokens_and_cost():
     # The SDK reports cache_creation_input_tokens and cache_read_input_tokens as None
     # when a request used no cache; a None must not crash the run or change the cost.
     claude = FakeClaude(
-        grounded(
+        read_then_answer(
             usage_=usage(
                 input_tokens=1_000,
                 output_tokens=100,
@@ -498,7 +498,7 @@ def test_an_escalated_answer_citing_an_unopened_article_gets_one_correction_requ
 
 
 def test_claude_is_told_to_cite_the_articles_behind_advice_in_an_escalated_answer():
-    claude = FakeClaude(grounded())
+    claude = FakeClaude(read_then_answer())
 
     triage(claude)
 
