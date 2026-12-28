@@ -32,4 +32,6 @@ def request_type_problem(answer: dict, expected: str) -> str:
 
 def sources_problem(answer: dict) -> str:
     """Why the answer cites no article, or "" if it cites at least one."""
+    if not answer["sources"]:
+        return "the answer cites no sources"
     return ""
