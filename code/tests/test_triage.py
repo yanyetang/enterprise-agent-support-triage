@@ -465,3 +465,26 @@ def test_an_invalid_reply_with_no_sources_is_accepted_without_a_correction():
 
     assert result == invalid
     assert len(claude.requests) == 1, "no correction request was sent"
+
+
+def test_an_escalated_answer_citing_an_unopened_article_gets_one_correction_request():
+    # Escalated, but with interim advice from an article Claude never read: it must cite like a reply.
+    escalated = dict(
+        ANSWER,
+        status="escalated",
+        response="Our team will follow up. Meanwhile, call Visa Global Customer Assistance to block your card.",
+    )
+    claude = FakeClaude(
+        [
+            reply(text(json.dumps(escalated))),
+            reply(tool_call("read_article", {"path": "visa/support/lost-card.md"}, "call_1")),
+            reply(text(json.dumps(escalated))),
+        ]
+    )
+
+    result = triage(claude)
+
+    corrections = follow_ups(claude.requests[-1])
+    assert len(corrections) == 1, "exactly one correction request was sent"
+    assert "visa/support/lost-card.md" in corrections[0]
+    assert result == escalated
