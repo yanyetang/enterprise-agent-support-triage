@@ -16,6 +16,7 @@ changes, restoring access without an admin, billing for a specific order);
 - the ticket reports a platform-wide outage;
 - the request is in scope but no article answers it safely.
 An escalated ticket still gets a short, polite response saying the support team will follow up.
+If an escalated response gives any steps or contacts, list the articles they come from in sources.
 
 Reply when an article has the procedure, even on a sensitive topic: give its \
 steps or contacts. Reply to out-of-scope, harmful or chit-chat messages with \
