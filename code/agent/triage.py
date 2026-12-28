@@ -224,6 +224,10 @@ def triage_ticket(
                 messages.append({"role": "assistant", "content": reply.content})
                 messages.append({"role": "user", "content": _correction(unopened)})
                 continue
+            if unopened:
+                answer = _escalated(
+                    f"Escalated: the reply was not grounded; it cites articles never opened: {', '.join(unopened)}."
+                )
             return _finish(trace, answer)
         tool_uses = [block for block in reply.content if block.type == "tool_use"]
         if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
