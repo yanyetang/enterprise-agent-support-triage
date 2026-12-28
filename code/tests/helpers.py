@@ -113,3 +113,20 @@ def tool_results(request):
 def last_tool_result(request):
     """The tool result our loop sent at the end of a recorded request."""
     return request["messages"][-1]["content"][0]
+
+
+def follow_ups(request):
+    """The text messages our loop had sent Claude after the ticket, such as correction requests.
+
+    Tool results are left out; a message sent as a list of text blocks counts as its joined text.
+    """
+    texts = []
+    for message in request["messages"][1:]:
+        if message["role"] != "user":
+            continue
+        content = message["content"]
+        if isinstance(content, str):
+            texts.append(content)
+        elif all(block.get("type") == "text" for block in content):
+            texts.append("".join(block["text"] for block in content))
+    return texts

@@ -12,6 +12,7 @@ from tests.helpers import (
     article,
     first_message,
     first_request,
+    follow_ups,
     last_tool_result,
     reply,
     stopped,
@@ -44,6 +45,14 @@ ANSWER = {
     "justification": "The lost-card article gives the number to call.",
     "sources": ["visa/support/lost-card.md"],
 }
+
+
+def grounded(usage_=None):
+    """Claude reads the lost-card article, then gives ANSWER, which cites it; usage_ is the answer's usage."""
+    return [
+        reply(tool_call("read_article", {"path": "visa/support/lost-card.md"}, "call_read")),
+        reply(text(json.dumps(ANSWER)), usage_=usage_),
+    ]
 
 
 def traced(claude, articles=(LOST_CARD,), ticket=TICKET):
@@ -108,7 +117,7 @@ def test_claude_is_given_the_four_tools_with_strict_schemas_and_lowercase_compan
         article("hackerrank/screen/invite.md", section="Screen"),
         article("claude/billing/invoices.md", section="Billing"),
     ]
-    claude = FakeClaude([reply(text(json.dumps(ANSWER)))])
+    claude = FakeClaude(grounded())
 
     triage(claude, articles=articles)
 
@@ -162,7 +171,7 @@ def test_browsing_tools_run_and_an_unknown_tool_comes_back_as_an_error_result():
 
 
 def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
-    claude = FakeClaude([reply(text(json.dumps(ANSWER)))])
+    claude = FakeClaude(grounded())
 
     triage(claude)
 
@@ -189,7 +198,7 @@ def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
 
 
 def test_claude_gets_the_policy_and_request_type_definitions_and_no_sample_ticket():
-    claude = FakeClaude([reply(text(json.dumps(ANSWER)))])
+    claude = FakeClaude(grounded())
 
     triage(claude)
 
@@ -348,17 +357,14 @@ def test_cache_counts_the_api_leaves_out_count_as_zero_tokens_and_cost():
     # The SDK reports cache_creation_input_tokens and cache_read_input_tokens as None
     # when a request used no cache; a None must not crash the run or change the cost.
     claude = FakeClaude(
-        [
-            reply(
-                text(json.dumps(ANSWER)),
-                usage_=usage(
-                    input_tokens=1_000,
-                    output_tokens=100,
-                    cache_creation_input_tokens=None,
-                    cache_read_input_tokens=None,
-                ),
+        grounded(
+            usage_=usage(
+                input_tokens=1_000,
+                output_tokens=100,
+                cache_creation_input_tokens=None,
+                cache_read_input_tokens=None,
             )
-        ]
+        )
     )
 
     _answer, trace = traced(claude)
@@ -371,3 +377,22 @@ def test_cache_counts_the_api_leaves_out_count_as_zero_tokens_and_cost():
     }
     # Haiku 5.5: 1,000 × 0.10 + 100 × 0.50 = 150 per million
     assert trace["cost"] == pytest.approx(0.00015)
+
+
+def test_a_reply_citing_an_article_claude_never_opened_gets_one_correction_request():
+    # Claude cites the lost-card article without reading it, is told so, then reads it and answers.
+    claude = FakeClaude(
+        [
+            reply(text(json.dumps(ANSWER))),
+            reply(tool_call("read_article", {"path": "visa/support/lost-card.md"}, "call_1")),
+            reply(text(json.dumps(ANSWER))),
+        ]
+    )
+
+    result = triage(claude)
+
+    corrections = follow_ups(claude.requests[-1])
+    assert len(corrections) == 1, "exactly one correction request was sent"
+    assert "visa/support/lost-card.md" in corrections[0], "the correction names the unopened article"
+    assert result == ANSWER
+    assert len(claude.requests) == 3
