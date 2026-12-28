@@ -2,6 +2,7 @@
 
 import copy
 import inspect
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -55,6 +56,14 @@ def reply(*blocks, usage_=None):
         stop_reason="tool_use" if asked_for_tool else "end_turn",
         usage=usage_ or usage(),
     )
+
+
+def read_then_answer(path, answer, usage_=None):
+    """Claude reads the article at path, then gives answer as its final JSON; usage_ is the answer's usage."""
+    return [
+        reply(tool_call("read_article", {"path": path}, "call_read")),
+        reply(text(json.dumps(answer)), usage_=usage_),
+    ]
 
 
 def stopped(stop_reason, *blocks):

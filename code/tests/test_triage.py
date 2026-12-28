@@ -15,6 +15,7 @@ from tests.helpers import (
     first_request,
     follow_ups,
     last_tool_result,
+    read_then_answer,
     reply,
     stopped,
     system_prompt,
@@ -47,14 +48,6 @@ ANSWER = {
     "justification": "The lost-card article gives the number to call.",
     "sources": [LOST_CARD_PATH],
 }
-
-
-def read_then_answer(usage_=None):
-    """Claude reads the lost-card article, then gives ANSWER, which cites it; usage_ is the answer's usage."""
-    return [
-        reply(tool_call("read_article", {"path": LOST_CARD_PATH}, "call_read")),
-        reply(text(json.dumps(ANSWER)), usage_=usage_),
-    ]
 
 
 def corrected_then_grounded(first, final=ANSWER):
@@ -128,7 +121,7 @@ def test_claude_is_given_the_four_tools_with_strict_schemas_and_lowercase_compan
         article("hackerrank/screen/invite.md", section="Screen"),
         article("claude/billing/invoices.md", section="Billing"),
     ]
-    claude = FakeClaude(read_then_answer())
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
 
     triage(claude, articles=articles)
 
@@ -182,7 +175,7 @@ def test_browsing_tools_run_and_an_unknown_tool_comes_back_as_an_error_result():
 
 
 def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
-    claude = FakeClaude(read_then_answer())
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
 
     triage(claude)
 
@@ -209,7 +202,7 @@ def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
 
 
 def test_claude_gets_the_policy_and_request_type_definitions_and_no_sample_ticket():
-    claude = FakeClaude(read_then_answer())
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
 
     triage(claude)
 
@@ -369,6 +362,8 @@ def test_cache_counts_the_api_leaves_out_count_as_zero_tokens_and_cost():
     # when a request used no cache; a None must not crash the run or change the cost.
     claude = FakeClaude(
         read_then_answer(
+            LOST_CARD_PATH,
+            ANSWER,
             usage_=usage(
                 input_tokens=1_000,
                 output_tokens=100,
@@ -490,7 +485,7 @@ def test_an_escalated_answer_citing_an_unopened_article_gets_one_correction_requ
 
 
 def test_claude_is_told_to_cite_the_articles_behind_advice_in_an_escalated_answer():
-    claude = FakeClaude(read_then_answer())
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
 
     triage(claude)
 

@@ -7,7 +7,7 @@ import httpx2
 import pytest
 
 import main
-from tests.helpers import DATA_DIR, FakeClaude, reply, text, tool_call, usage
+from tests.helpers import DATA_DIR, FakeClaude, read_then_answer, usage
 
 HEADER = ["issue", "subject", "company", "response", "product_area", "status", "request_type", "justification"]
 TICKETS = [
@@ -33,17 +33,9 @@ def answer(n):
     }
 
 
-def grounded(a, usage_=None):
-    """Claude reads SOURCE, then gives the answer a; usage_ is the answer's usage."""
-    return [
-        reply(tool_call("read_article", {"path": SOURCE}, "call_read")),
-        reply(text(json.dumps(a)), usage_=usage_),
-    ]
-
-
 def answering(answers, usage_=None):
     """A fake Claude that reads SOURCE, then answers, for each ticket in turn."""
-    return FakeClaude([step for a in answers for step in grounded(a, usage_)])
+    return FakeClaude([step for a in answers for step in read_then_answer(SOURCE, a, usage_)])
 
 
 # One Haiku request of 10,000 input and 1,000 output tokens:
@@ -202,7 +194,7 @@ API_ERRORS = [
 @pytest.mark.parametrize("api_error", API_ERRORS, ids=lambda error: type(error).__name__)
 def test_an_api_error_on_one_ticket_becomes_an_agent_error_row(tmp_path, capsys, api_error):
     root = project(tmp_path, TICKETS)
-    claude = FakeClaude([*grounded(answer(1)), api_error, *grounded(answer(3))])
+    claude = FakeClaude([*read_then_answer(SOURCE, answer(1)), api_error, *read_then_answer(SOURCE, answer(3))])
 
     main.main([], client=claude, root=root)
 
@@ -314,7 +306,13 @@ def test_the_total_counts_cache_tokens_too(tmp_path, capsys):
     first = usage(
         input_tokens=10_000, output_tokens=1_000, cache_creation_input_tokens=2_000, cache_read_input_tokens=3_000
     )
-    claude = FakeClaude([*grounded(answer(1), first), *grounded(answer(2), PER_TICKET), *grounded(answer(3), PER_TICKET)])
+    claude = FakeClaude(
+        [
+            *read_then_answer(SOURCE, answer(1), first),
+            *read_then_answer(SOURCE, answer(2), PER_TICKET),
+            *read_then_answer(SOURCE, answer(3), PER_TICKET),
+        ]
+    )
 
     main.main([], client=claude, root=root)
 
