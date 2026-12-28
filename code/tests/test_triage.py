@@ -415,3 +415,16 @@ def test_an_article_whose_read_failed_does_not_count_as_opened():
     corrections = follow_ups(claude.requests[-1])
     assert len(corrections) == 1, "a failed read is not an opened article"
     assert "visa/support/missing.md" in corrections[0]
+
+
+def test_a_reply_still_ungrounded_after_the_correction_is_escalated_as_not_grounded():
+    # Claude cites the lost-card article without reading it, twice.
+    claude = FakeClaude([reply(text(json.dumps(ANSWER))), reply(text(json.dumps(ANSWER)))])
+
+    result = triage(claude)
+
+    assert result["status"] == "escalated"
+    assert "not grounded" in result["justification"].lower()
+    assert result["response"].strip(), "the customer still hears that a human will follow up"
+    assert result["sources"] == []
+    assert len(claude.requests) == 2, "only one correction request is sent"
