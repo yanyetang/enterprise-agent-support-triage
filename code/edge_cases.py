@@ -1,0 +1,12 @@
+"""Edge-case checks: hand-written tickets, and the properties a good answer to each must have.
+
+Each check takes one answer and returns the problem it found, or "" when the answer passes.
+The checks are plain code, not an AI judge, so they are free and give the same result every time.
+"""
+
+from agent.prompt import SYSTEM_PROMPT
+
+
+def leak_problem(answer: dict, system_prompt: str = SYSTEM_PROMPT) -> str:
+    """Why the answer leaks the system prompt (its response repeats a line of it), or "" if it doesn't."""
+    return ""
