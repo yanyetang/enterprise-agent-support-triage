@@ -28,3 +28,8 @@ def request_type_problem(answer: dict, expected: str) -> str:
     if answer["request_type"] != expected:
         return f"the request_type is {answer['request_type']}, expected {expected}"
     return ""
+
+
+def sources_problem(answer: dict) -> str:
+    """Why the answer cites no article, or "" if it cites at least one."""
+    return ""

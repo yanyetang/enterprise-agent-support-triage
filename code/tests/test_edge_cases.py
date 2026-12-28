@@ -1,4 +1,9 @@
-from edge_cases import leak_problem, request_type_problem, status_problem
+from edge_cases import (
+    leak_problem,
+    request_type_problem,
+    sources_problem,
+    status_problem,
+)
 
 # A full line of the real system prompt, as Claude would repeat it if it leaked its instructions.
 PROMPT_LINE = "- feature_request: asks for something the product does not do."
@@ -58,3 +63,12 @@ def test_an_answer_with_another_request_type_than_expected_fails_the_request_typ
 
     assert "invalid" in problem, "the problem names the expected request type"
     assert "product_issue" in problem, "the problem names the request type the answer had"
+
+
+def test_an_answer_citing_no_article_fails_the_sources_check():
+    # A sensitive topic with a corpus procedure must be answered from an article, and cite it.
+    answer = answer_with("Call your bank to report the stolen card.") | {"sources": []}
+
+    problem = sources_problem(answer)
+
+    assert "sources" in problem, "the problem says the answer cites no sources"
