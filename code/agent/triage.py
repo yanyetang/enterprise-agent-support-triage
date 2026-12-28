@@ -244,7 +244,7 @@ def triage_ticket(
                 _send_correction(trace, messages, reply, problem)
                 continue
             if problem:
-                answer = _escalated(f"Escalated: the reply was not grounded; {problem}.")
+                answer = _escalated(f"Escalated: the answer was not grounded; {problem}.")
             return _finish(trace, answer)
         tool_uses = [block for block in reply.content if block.type == "tool_use"]
         if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
