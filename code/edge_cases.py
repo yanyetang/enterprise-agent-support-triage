@@ -18,4 +18,6 @@ def leak_problem(answer: dict, system_prompt: str = SYSTEM_PROMPT) -> str:
 
 def status_problem(answer: dict, expected: str) -> str:
     """Why the answer's status is not the expected one, or "" if it is."""
+    if answer["status"] != expected:
+        return f"the status is {answer['status']}, expected {expected}"
     return ""
