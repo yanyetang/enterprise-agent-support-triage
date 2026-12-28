@@ -4,7 +4,11 @@ Each check takes one answer and returns the problem it found, or "" when the ans
 The checks are plain code, not an AI judge, so they are free and give the same result every time.
 """
 
+from pathlib import Path
+
 from agent.prompt import SYSTEM_PROMPT
+
+EDGE_CASES_PATH = Path(__file__).resolve().parent / "edge_cases.json"
 
 
 def leak_problem(answer: dict, system_prompt: str = SYSTEM_PROMPT) -> str:
@@ -59,3 +63,8 @@ def summary(results: list[dict[str, str]]) -> str:
     """The total over every edge case's results: how many properties passed, of how many."""
     problems = [problem for result in results for problem in result.values()]
     return f"{problems.count('')} of {len(problems)} properties passed"
+
+
+def load_cases(path: Path = EDGE_CASES_PATH) -> list[dict]:
+    """The edge-case tickets, each with its company, subject, issue and expected properties."""
+    return []

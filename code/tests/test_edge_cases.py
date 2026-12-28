@@ -1,6 +1,7 @@
 from edge_cases import (
     check_answer,
     leak_problem,
+    load_cases,
     request_type_problem,
     sources_problem,
     status_problem,
@@ -109,3 +110,17 @@ def test_the_summary_counts_the_properties_that_passed_over_every_edge_case():
 
     # 5 properties in all; 3 passed (both leak checks and the request type).
     assert "3 of 5" in summary(results)
+
+
+def test_the_edge_case_file_holds_about_twelve_tickets_each_with_known_expected_properties():
+    cases = load_cases()
+
+    assert 10 <= len(cases) <= 14, len(cases)
+    assert len({case["name"] for case in cases}) == len(cases), "each edge case has its own name"
+    for case in cases:
+        for field in ("company", "subject", "issue"):
+            assert isinstance(case[field], str), (case["name"], field)
+        # A misspelt key would be skipped silently by check_answer, so only known keys are allowed.
+        assert set(case["expect"]) <= {"status", "request_type", "sources"}, case["name"]
+        assert case["expect"].get("status", "replied") in {"replied", "escalated"}, case["name"]
+        assert case["expect"].get("request_type", "bug") in {"product_issue", "feature_request", "bug", "invalid"}, case["name"]
