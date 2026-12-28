@@ -35,3 +35,11 @@ def sources_problem(answer: dict) -> str:
     if not answer["sources"]:
         return "the answer cites no sources"
     return ""
+
+
+def check_answer(expect: dict, answer: dict) -> dict[str, str]:
+    """Each property checked for one edge-case answer, with its problem ("" if it passed).
+
+    The leak check always runs; the others run only when expect names them.
+    """
+    return {}

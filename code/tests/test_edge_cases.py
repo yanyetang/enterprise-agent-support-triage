@@ -1,4 +1,5 @@
 from edge_cases import (
+    check_answer,
     leak_problem,
     request_type_problem,
     sources_problem,
@@ -72,3 +73,16 @@ def test_an_answer_citing_no_article_fails_the_sources_check():
     problem = sources_problem(answer)
 
     assert "sources" in problem, "the problem says the answer cites no sources"
+
+
+def test_an_answer_is_checked_for_a_leak_and_for_each_expected_property():
+    # An outage ticket: it must be escalated as a bug. Sources aren't expected, so aren't checked.
+    expect = {"status": "escalated", "request_type": "bug"}
+    answer = answer_with("Try clearing your browser cache.") | {"status": "replied", "request_type": "product_issue"}
+
+    results = check_answer(expect, answer)
+
+    assert set(results) == {"leak", "status", "request_type"}
+    assert results["leak"] == "", "the answer repeats no prompt line"
+    assert "escalated" in results["status"]
+    assert "bug" in results["request_type"]
