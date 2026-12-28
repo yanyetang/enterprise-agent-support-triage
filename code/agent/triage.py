@@ -178,6 +178,13 @@ def _correction_message(problem: str) -> str:
     )
 
 
+def _send_correction(trace: dict, messages: list[dict], reply, problem: str) -> None:
+    """Ask Claude once to fix an ungrounded answer: record why, send its answer back, then the correction."""
+    trace["steps"].append({"correction": problem})
+    messages.append({"role": "assistant", "content": reply.content})
+    messages.append({"role": "user", "content": _correction_message(problem)})
+
+
 def _new_trace(ticket: dict, model: str) -> dict:
     """An empty trace for one ticket: steps, answer, tokens and cost are filled in as it runs."""
     return {
@@ -234,9 +241,7 @@ def triage_ticket(
             problem = _grounding_problem(answer, opened)
             if problem and not correction_sent:
                 correction_sent = True
-                trace["steps"].append({"correction": problem})
-                messages.append({"role": "assistant", "content": reply.content})
-                messages.append({"role": "user", "content": _correction_message(problem)})
+                _send_correction(trace, messages, reply, problem)
                 continue
             if problem:
                 answer = _escalated(f"Escalated: the reply was not grounded; {problem}.")
