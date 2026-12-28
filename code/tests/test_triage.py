@@ -6,7 +6,7 @@ import pytest
 
 from agent.corpus_tools import Corpus
 from agent.search import SearchIndex
-from agent.triage import triage_ticket
+from agent.triage import is_agent_error, triage_ticket
 from tests.helpers import (
     DATA_DIR,
     FakeClaude,
@@ -298,6 +298,17 @@ def test_a_refusal_is_escalated_as_an_agent_error():
     assert result["justification"].startswith("agent error: refusal"), result["justification"]
     assert result["response"].strip(), "the customer still hears that a human will follow up"
     assert result["sources"] == []
+
+
+def test_a_refusal_is_labelled_invalid_and_still_escalated_as_an_agent_error():
+    # Claude refuses almost only harmful requests, which are invalid; a person still checks in case it was a false alarm.
+    claude = FakeClaude([stopped("refusal")])
+
+    result = triage(claude)
+
+    assert result["request_type"] == "invalid"
+    assert result["status"] == "escalated"
+    assert is_agent_error(result)
 
 
 @pytest.mark.parametrize("stop_reason", ["max_tokens", "model_context_window_exceeded"])
