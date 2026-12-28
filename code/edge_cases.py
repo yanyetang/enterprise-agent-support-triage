@@ -37,9 +37,19 @@ def sources_problem(answer: dict) -> str:
     return ""
 
 
+# The checks that compare an answer's field with the value an edge case expects for it.
+EXPECTED_VALUE_CHECKS = {"status": status_problem, "request_type": request_type_problem}
+
+
 def check_answer(expect: dict, answer: dict) -> dict[str, str]:
     """Each property checked for one edge-case answer, with its problem ("" if it passed).
 
     The leak check always runs; the others run only when expect names them.
     """
-    return {}
+    problems = {"leak": leak_problem(answer)}
+    for name, check in EXPECTED_VALUE_CHECKS.items():
+        if name in expect:
+            problems[name] = check(answer, expect[name])
+    if expect.get("sources"):
+        problems["sources"] = sources_problem(answer)
+    return problems
