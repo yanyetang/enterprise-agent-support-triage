@@ -501,3 +501,21 @@ def test_claude_is_told_to_cite_the_articles_behind_advice_in_an_escalated_answe
     assert any("escalat" in sentence and "source" in sentence for sentence in sentences), (
         "no sentence tells Claude to list sources for advice in an escalated answer"
     )
+
+
+def test_the_trace_records_the_correction_request_before_the_tool_calls_that_follow_it():
+    claude = FakeClaude(
+        [
+            reply(text(json.dumps(ANSWER))),
+            reply(tool_call("read_article", {"path": "visa/support/lost-card.md"}, "call_1")),
+            reply(text(json.dumps(ANSWER))),
+        ]
+    )
+
+    _answer, trace = traced(claude)
+
+    steps = trace["steps"]
+    assert len(steps) == 2, steps
+    assert set(steps[0]) == {"correction"}, "the correction is a step of its own"
+    assert "visa/support/lost-card.md" in steps[0]["correction"], "the step gives the reason sent to Claude"
+    assert steps[1]["tool"] == "read_article"
