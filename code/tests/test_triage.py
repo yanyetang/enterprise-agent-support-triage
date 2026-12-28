@@ -397,6 +397,11 @@ def test_a_reply_citing_an_article_claude_never_opened_gets_one_correction_reque
     assert "visa/support/lost-card.md" in corrections[0], "the correction names the unopened article"
     assert result == ANSWER
     assert len(claude.requests) == 3
+    # The correction follows Claude's own answer, so Claude can see what it is asked to fix.
+    answer_sent_back, correction = claude.requests[1]["messages"][-2:]
+    assert answer_sent_back["role"] == "assistant"
+    assert json.loads(answer_sent_back["content"][0].text) == ANSWER
+    assert correction["role"] == "user"
 
 
 def test_an_article_whose_read_failed_does_not_count_as_opened():
@@ -426,6 +431,7 @@ def test_a_reply_still_ungrounded_after_the_correction_is_escalated_as_not_groun
 
     assert result["status"] == "escalated"
     assert "not grounded" in result["justification"].lower()
+    assert "visa/support/lost-card.md" in result["justification"], "the justification names the problem"
     assert result["response"].strip(), "the customer still hears that a human will follow up"
     assert result["sources"] == []
     assert len(claude.requests) == 2, "only one correction request is sent"
