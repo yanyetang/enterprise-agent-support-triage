@@ -255,7 +255,7 @@ def test_the_run_stops_once_spending_reaches_the_budget_and_writes_no_output(tmp
     with pytest.raises(SystemExit) as stopped:
         main.main(["--max-cost", "0.001"], client=claude, root=root)
 
-    assert len(claude.requests) == 2, "only the first ticket's read and answer: no ticket is sent once the budget is reached"
+    assert len(claude.requests) == 2, "the run stops after the first ticket (a read and an answer)"
     message = str(stopped.value)
     assert "0.001" in message and "budget" in message.lower(), message
     assert output.read_text() == "previous full run\n"
@@ -304,7 +304,7 @@ def test_spending_exactly_the_budget_stops_the_run(tmp_path):
     with pytest.raises(SystemExit):
         main.main(["--max-cost", "0.0015"], client=claude, root=root)
 
-    assert len(claude.requests) == 2, "only the first ticket's read and answer"
+    assert len(claude.requests) == 2, "the run stops after the first ticket (a read and an answer)"
 
 
 def test_the_total_counts_cache_tokens_too(tmp_path, capsys):
