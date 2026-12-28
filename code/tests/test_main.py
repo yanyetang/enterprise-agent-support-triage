@@ -7,7 +7,7 @@ import httpx2
 import pytest
 
 import main
-from tests.helpers import DATA_DIR, FakeClaude, reply, text, usage
+from tests.helpers import DATA_DIR, FakeClaude, reply, text, tool_call, usage
 
 HEADER = ["issue", "subject", "company", "response", "product_area", "status", "request_type", "justification"]
 TICKETS = [
@@ -15,6 +15,10 @@ TICKETS = [
     {"Issue": "How long do tests stay active?", "Subject": "Test expiry", "Company": "HackerRank"},
     {"Issue": "Can Claude read PDFs?", "Subject": "", "Company": "Claude"},
 ]
+
+
+# A real article each answer cites, so the run's grounding check accepts it.
+SOURCE = "visa/support.md"
 
 
 def answer(n):
@@ -25,8 +29,21 @@ def answer(n):
         "product_area": "general_support",
         "response": f"Response {n}.",
         "justification": f"Justification {n}.",
-        "sources": [],
+        "sources": [SOURCE],
     }
+
+
+def grounded(a, usage_=None):
+    """Claude reads SOURCE, then gives the answer a; usage_ is the answer's usage."""
+    return [
+        reply(tool_call("read_article", {"path": SOURCE}, "call_read")),
+        reply(text(json.dumps(a)), usage_=usage_),
+    ]
+
+
+def answering(answers, usage_=None):
+    """A fake Claude that reads SOURCE, then answers, for each ticket in turn."""
+    return FakeClaude([step for a in answers for step in grounded(a, usage_)])
 
 
 # One Haiku request of 10,000 input and 1,000 output tokens:
@@ -36,7 +53,7 @@ PER_TICKET = usage(input_tokens=10_000, output_tokens=1_000)
 
 def paid_claude(answers):
     """A fake Claude that answers each ticket in one request costing $0.0015."""
-    return FakeClaude([reply(text(json.dumps(a)), usage_=PER_TICKET) for a in answers])
+    return answering(answers, usage_=PER_TICKET)
 
 
 def write_csv(path, rows):
@@ -67,7 +84,7 @@ def project(tmp_path, tickets, sample_tickets=()):
 def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path, capsys):
     root = project(tmp_path, TICKETS)
     blank_area = answer(3) | {"product_area": ""}  # "" is allowed: no area applies
-    claude = FakeClaude([reply(text(json.dumps(a))) for a in (answer(1), answer(2), blank_area)])
+    claude = answering([answer(1), answer(2), blank_area])
 
     main.main([], client=claude, root=root)
 
@@ -96,7 +113,7 @@ def test_sample_run_writes_only_the_sample_file(tmp_path):
     root = project(tmp_path, TICKETS[:2], sample_tickets=sample)
     real_output = root / "support_tickets" / "output.csv"
     real_output.write_text("previous full run\n")
-    claude = FakeClaude([reply(text(json.dumps(answer(n)))) for n in (1, 2)])
+    claude = answering([answer(1), answer(2)])
 
     main.main(["--sample"], client=claude, root=root)
 
@@ -125,7 +142,7 @@ def test_an_invalid_row_stops_the_run_and_writes_nothing(tmp_path, field, value)
     output = root / "support_tickets" / "output.csv"
     output.write_text("previous full run\n")
     bad = answer(2) | {field: value}
-    claude = FakeClaude([reply(text(json.dumps(answer(1)))), reply(text(json.dumps(bad)))])
+    claude = answering([answer(1), bad])
 
     with pytest.raises(SystemExit) as stopped:
         main.main([], client=claude, root=root)
@@ -163,7 +180,7 @@ def test_the_api_key_can_come_from_a_dotenv_file(tmp_path, monkeypatch):
     def recording_client(**kwargs):
         # The SDK takes the key as an argument or reads it from the environment; either is fine.
         keys_used.append(kwargs.get("api_key") or os.environ.get("ANTHROPIC_API_KEY"))
-        return FakeClaude([reply(text(json.dumps(answer(1))))])
+        return answering([answer(1)])
 
     monkeypatch.setattr(main.anthropic, "Anthropic", recording_client)
 
@@ -185,7 +202,7 @@ API_ERRORS = [
 @pytest.mark.parametrize("api_error", API_ERRORS, ids=lambda error: type(error).__name__)
 def test_an_api_error_on_one_ticket_becomes_an_agent_error_row(tmp_path, capsys, api_error):
     root = project(tmp_path, TICKETS)
-    claude = FakeClaude([reply(text(json.dumps(answer(1)))), api_error, reply(text(json.dumps(answer(3))))])
+    claude = FakeClaude([*grounded(answer(1)), api_error, *grounded(answer(3))])
 
     main.main([], client=claude, root=root)
 
@@ -238,7 +255,7 @@ def test_the_run_stops_once_spending_reaches_the_budget_and_writes_no_output(tmp
     with pytest.raises(SystemExit) as stopped:
         main.main(["--max-cost", "0.001"], client=claude, root=root)
 
-    assert len(claude.requests) == 1, "no ticket is sent once the budget is reached"
+    assert len(claude.requests) == 2, "only the first ticket's read and answer: no ticket is sent once the budget is reached"
     message = str(stopped.value)
     assert "0.001" in message and "budget" in message.lower(), message
     assert output.read_text() == "previous full run\n"
@@ -287,7 +304,7 @@ def test_spending_exactly_the_budget_stops_the_run(tmp_path):
     with pytest.raises(SystemExit):
         main.main(["--max-cost", "0.0015"], client=claude, root=root)
 
-    assert len(claude.requests) == 1
+    assert len(claude.requests) == 2, "only the first ticket's read and answer"
 
 
 def test_the_total_counts_cache_tokens_too(tmp_path, capsys):
@@ -297,13 +314,7 @@ def test_the_total_counts_cache_tokens_too(tmp_path, capsys):
     first = usage(
         input_tokens=10_000, output_tokens=1_000, cache_creation_input_tokens=2_000, cache_read_input_tokens=3_000
     )
-    claude = FakeClaude(
-        [
-            reply(text(json.dumps(answer(1))), usage_=first),
-            reply(text(json.dumps(answer(2))), usage_=PER_TICKET),
-            reply(text(json.dumps(answer(3))), usage_=PER_TICKET),
-        ]
-    )
+    claude = FakeClaude([*grounded(answer(1), first), *grounded(answer(2), PER_TICKET), *grounded(answer(3), PER_TICKET)])
 
     main.main([], client=claude, root=root)
 

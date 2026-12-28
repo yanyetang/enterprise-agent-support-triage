@@ -428,3 +428,21 @@ def test_a_reply_still_ungrounded_after_the_correction_is_escalated_as_not_groun
     assert result["response"].strip(), "the customer still hears that a human will follow up"
     assert result["sources"] == []
     assert len(claude.requests) == 2, "only one correction request is sent"
+
+
+def test_a_reply_citing_no_article_gets_one_correction_request_and_a_grounded_fix_is_accepted():
+    # Claude replies with advice but cites nothing, is told so, then reads the article and cites it.
+    uncited = dict(ANSWER, sources=[])
+    claude = FakeClaude(
+        [
+            reply(text(json.dumps(uncited))),
+            reply(tool_call("read_article", {"path": "visa/support/lost-card.md"}, "call_1")),
+            reply(text(json.dumps(ANSWER))),
+        ]
+    )
+
+    result = triage(claude)
+
+    assert len(follow_ups(claude.requests[-1])) == 1, "exactly one correction request was sent"
+    assert result == ANSWER
+    assert len(claude.requests) == 3
