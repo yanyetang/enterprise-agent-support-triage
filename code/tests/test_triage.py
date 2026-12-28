@@ -1,5 +1,6 @@
 import csv
 import json
+import re
 
 import pytest
 
@@ -12,7 +13,9 @@ from tests.helpers import (
     article,
     first_message,
     first_request,
+    follow_ups,
     last_tool_result,
+    read_then_answer,
     reply,
     stopped,
     system_prompt,
@@ -23,8 +26,9 @@ from tests.helpers import (
     usage,
 )
 
+LOST_CARD_PATH = "visa/support/lost-card.md"
 LOST_CARD = article(
-    "visa/support/lost-card.md",
+    LOST_CARD_PATH,
     title="Lost or stolen card",
     body="Call Visa Global Customer Assistance to block your card.",
     section="Support",
@@ -42,8 +46,17 @@ ANSWER = {
     "product_area": "general_support",
     "response": "Call Visa Global Customer Assistance to block your card.",
     "justification": "The lost-card article gives the number to call.",
-    "sources": ["visa/support/lost-card.md"],
+    "sources": [LOST_CARD_PATH],
 }
+
+
+def corrected_then_grounded(first, final=ANSWER):
+    """Claude gives the first answer, is corrected, reads the lost-card article, then gives the final answer."""
+    return [
+        reply(text(json.dumps(first))),
+        reply(tool_call("read_article", {"path": LOST_CARD_PATH}, "call_1")),
+        reply(text(json.dumps(final))),
+    ]
 
 
 def traced(claude, articles=(LOST_CARD,), ticket=TICKET):
@@ -63,7 +76,7 @@ def test_a_ticket_that_needs_a_search_and_a_read_gets_claudes_answer_after_both_
     claude = FakeClaude(
         [
             reply(tool_call("search_corpus", {"query": "lost card", "company": "visa"}, "call_1")),
-            reply(tool_call("read_article", {"path": "visa/support/lost-card.md"}, "call_2")),
+            reply(tool_call("read_article", {"path": LOST_CARD_PATH}, "call_2")),
             reply(text(json.dumps(ANSWER))),
         ]
     )
@@ -77,7 +90,7 @@ def test_a_ticket_that_needs_a_search_and_a_read_gets_claudes_answer_after_both_
     search_result = last_tool_result(claude.requests[1])
     assert search_result["type"] == "tool_result"
     assert search_result["tool_use_id"] == "call_1"
-    assert "visa/support/lost-card.md" in search_result["content"]
+    assert LOST_CARD_PATH in search_result["content"]
     assert "hackerrank/cards/lost-card.md" not in search_result["content"]
     read_result = last_tool_result(claude.requests[2])
     assert read_result["type"] == "tool_result"
@@ -108,7 +121,7 @@ def test_claude_is_given_the_four_tools_with_strict_schemas_and_lowercase_compan
         article("hackerrank/screen/invite.md", section="Screen"),
         article("claude/billing/invoices.md", section="Billing"),
     ]
-    claude = FakeClaude([reply(text(json.dumps(ANSWER)))])
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
 
     triage(claude, articles=articles)
 
@@ -154,7 +167,7 @@ def test_browsing_tools_run_and_an_unknown_tool_comes_back_as_an_error_result():
     assert not sections.get("is_error", False)
     articles = last_tool_result(claude.requests[2])
     assert json.loads(articles["content"]) == {
-        "articles": {"visa/support/lost-card.md": "Lost or stolen card"}
+        "articles": {LOST_CARD_PATH: "Lost or stolen card"}
     }
     unknown = last_tool_result(claude.requests[3])
     assert "delete_everything" in json.loads(unknown["content"])["error"]
@@ -162,7 +175,7 @@ def test_browsing_tools_run_and_an_unknown_tool_comes_back_as_an_error_result():
 
 
 def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
-    claude = FakeClaude([reply(text(json.dumps(ANSWER)))])
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
 
     triage(claude)
 
@@ -189,7 +202,7 @@ def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
 
 
 def test_claude_gets_the_policy_and_request_type_definitions_and_no_sample_ticket():
-    claude = FakeClaude([reply(text(json.dumps(ANSWER)))])
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
 
     triage(claude)
 
@@ -240,7 +253,7 @@ def test_the_ticket_is_fenced_as_data_and_cannot_close_the_fence_itself():
 
 def test_parallel_tool_calls_each_get_a_result_and_each_count_toward_the_limit():
     search = ("search_corpus", {"query": "lost card", "company": "visa"})
-    read = ("read_article", {"path": "visa/support/lost-card.md"})
+    read = ("read_article", {"path": LOST_CARD_PATH})
     claude = FakeClaude(
         [
             reply(tool_call(*search, "call_1"), tool_call(*read, "call_2")),
@@ -262,7 +275,7 @@ def test_parallel_tool_calls_each_get_a_result_and_each_count_toward_the_limit()
 def test_thinking_blocks_are_sent_back_and_the_answer_is_read_from_the_text_block():
     claude = FakeClaude(
         [
-            reply(thinking(), tool_call("read_article", {"path": "visa/support/lost-card.md"}, "call_1")),
+            reply(thinking(), tool_call("read_article", {"path": LOST_CARD_PATH}, "call_1")),
             reply(thinking(), text(json.dumps(ANSWER))),
         ]
     )
@@ -314,7 +327,7 @@ def test_the_trace_records_each_tool_call_the_answer_and_the_tokens_and_cost():
         [
             reply(tool_call("search_corpus", {"query": "lost card", "company": "visa"}, "call_1"),
                   usage_=usage(input_tokens=1_000, output_tokens=100)),
-            reply(tool_call("read_article", {"path": "visa/support/lost-card.md"}, "call_2"),
+            reply(tool_call("read_article", {"path": LOST_CARD_PATH}, "call_2"),
                   usage_=usage(input_tokens=2_000, output_tokens=100, cache_read_input_tokens=1_000)),
             reply(text(json.dumps(ANSWER)),
                   usage_=usage(input_tokens=3_000, output_tokens=200, cache_creation_input_tokens=500)),
@@ -328,9 +341,9 @@ def test_the_trace_records_each_tool_call_the_answer_and_the_tokens_and_cost():
     assert trace["model"] == "claude-haiku-5-5"
     assert [(step["tool"], step["input"]) for step in trace["steps"]] == [
         ("search_corpus", {"query": "lost card", "company": "visa"}),
-        ("read_article", {"path": "visa/support/lost-card.md"}),
+        ("read_article", {"path": LOST_CARD_PATH}),
     ]
-    assert "visa/support/lost-card.md" in json.dumps(trace["steps"][0]["result"])
+    assert LOST_CARD_PATH in json.dumps(trace["steps"][0]["result"])
     assert trace["steps"][1]["result"]["body"] == "Call Visa Global Customer Assistance to block your card."
     assert trace["answer"] == ANSWER
     # Summed over the three requests.
@@ -348,17 +361,16 @@ def test_cache_counts_the_api_leaves_out_count_as_zero_tokens_and_cost():
     # The SDK reports cache_creation_input_tokens and cache_read_input_tokens as None
     # when a request used no cache; a None must not crash the run or change the cost.
     claude = FakeClaude(
-        [
-            reply(
-                text(json.dumps(ANSWER)),
-                usage_=usage(
-                    input_tokens=1_000,
-                    output_tokens=100,
-                    cache_creation_input_tokens=None,
-                    cache_read_input_tokens=None,
-                ),
+        read_then_answer(
+            LOST_CARD_PATH,
+            ANSWER,
+            usage_=usage(
+                input_tokens=1_000,
+                output_tokens=100,
+                cache_creation_input_tokens=None,
+                cache_read_input_tokens=None,
             )
-        ]
+        )
     )
 
     _answer, trace = traced(claude)
@@ -371,3 +383,126 @@ def test_cache_counts_the_api_leaves_out_count_as_zero_tokens_and_cost():
     }
     # Haiku 5.5: 1,000 × 0.10 + 100 × 0.50 = 150 per million
     assert trace["cost"] == pytest.approx(0.00015)
+
+
+def test_a_reply_citing_an_article_claude_never_opened_gets_one_correction_request():
+    # Claude cites the lost-card article without reading it, is told so, then reads it and answers.
+    claude = FakeClaude(corrected_then_grounded(ANSWER))
+
+    result = triage(claude)
+
+    corrections = follow_ups(claude.requests[-1])
+    assert len(corrections) == 1, "exactly one correction request was sent"
+    assert LOST_CARD_PATH in corrections[0], "the correction names the unopened article"
+    assert result == ANSWER
+    assert len(claude.requests) == 3
+    # The correction follows Claude's own answer, so Claude can see what it is asked to fix.
+    answer_sent_back, correction = claude.requests[1]["messages"][-2:]
+    assert answer_sent_back["role"] == "assistant"
+    assert json.loads(answer_sent_back["content"][0].text) == ANSWER
+    assert correction["role"] == "user"
+
+
+def test_an_article_whose_read_failed_does_not_count_as_opened():
+    # Claude asked for a path that doesn't exist, got an error, and cites it anyway.
+    missing = dict(ANSWER, sources=["visa/support/missing.md"])
+    claude = FakeClaude(
+        [
+            reply(tool_call("read_article", {"path": "visa/support/missing.md"}, "call_1")),
+            reply(text(json.dumps(missing))),
+            reply(text(json.dumps(ANSWER))),
+        ]
+    )
+
+    triage(claude)
+
+    assert last_tool_result(claude.requests[1])["is_error"] is True
+    corrections = follow_ups(claude.requests[-1])
+    assert len(corrections) == 1, "a failed read is not an opened article"
+    assert "visa/support/missing.md" in corrections[0]
+
+
+def test_a_reply_still_ungrounded_after_the_correction_is_escalated_as_not_grounded():
+    # Claude cites the lost-card article without reading it, twice.
+    claude = FakeClaude([reply(text(json.dumps(ANSWER))), reply(text(json.dumps(ANSWER)))])
+
+    result = triage(claude)
+
+    assert result["status"] == "escalated"
+    assert "not grounded" in result["justification"].lower()
+    assert LOST_CARD_PATH in result["justification"], "the justification names the problem"
+    assert result["response"].strip(), "the customer still hears that a human will follow up"
+    assert result["sources"] == []
+    assert len(claude.requests) == 2, "only one correction request is sent"
+
+
+def test_a_reply_citing_no_article_gets_one_correction_request_and_a_grounded_fix_is_accepted():
+    # Claude replies with advice but cites nothing, is told so, then reads the article and cites it.
+    uncited = dict(ANSWER, sources=[])
+    claude = FakeClaude(corrected_then_grounded(uncited))
+
+    result = triage(claude)
+
+    assert len(follow_ups(claude.requests[-1])) == 1, "exactly one correction request was sent"
+    assert result == ANSWER
+    assert len(claude.requests) == 3
+
+
+def test_an_invalid_reply_with_no_sources_is_accepted_without_a_correction():
+    # Chit-chat, out-of-scope and harmful messages get a polite reply that rests on no article.
+    ticket = {"issue": "Thanks, you were very helpful!", "subject": "Thanks", "company": "Visa"}
+    invalid = {
+        "status": "replied",
+        "request_type": "invalid",
+        "product_area": "",
+        "response": "You're welcome. Have a great day!",
+        "justification": "A thank-you message; nothing to resolve.",
+        "sources": [],
+    }
+    claude = FakeClaude([reply(text(json.dumps(invalid)))])
+
+    result = triage(claude, ticket=ticket)
+
+    assert result == invalid
+    assert len(claude.requests) == 1, "no correction request was sent"
+
+
+def test_an_escalated_answer_citing_an_unopened_article_gets_one_correction_request():
+    # Escalated, but with interim advice from an article Claude never read: it must cite like a reply.
+    escalated = dict(
+        ANSWER,
+        status="escalated",
+        response="Our team will follow up. Meanwhile, call Visa Global Customer Assistance to block your card.",
+    )
+    claude = FakeClaude(corrected_then_grounded(escalated, final=escalated))
+
+    result = triage(claude)
+
+    corrections = follow_ups(claude.requests[-1])
+    assert len(corrections) == 1, "exactly one correction request was sent"
+    assert LOST_CARD_PATH in corrections[0]
+    assert result == escalated
+
+
+def test_claude_is_told_to_cite_the_articles_behind_advice_in_an_escalated_answer():
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
+
+    triage(claude)
+
+    # Any wording will do, as long as one sentence ties escalated answers to sources.
+    sentences = re.split(r"(?<=[.!?])\s+", system_prompt(claude).lower())
+    assert any("escalat" in sentence and "source" in sentence for sentence in sentences), (
+        "no sentence tells Claude to list sources for advice in an escalated answer"
+    )
+
+
+def test_the_trace_records_the_correction_request_before_the_tool_calls_that_follow_it():
+    claude = FakeClaude(corrected_then_grounded(ANSWER))
+
+    _answer, trace = traced(claude)
+
+    steps = trace["steps"]
+    assert len(steps) == 2, steps
+    assert set(steps[0]) == {"correction"}, "the correction is a step of its own"
+    assert LOST_CARD_PATH in steps[0]["correction"], "the step gives the reason sent to Claude"
+    assert steps[1]["tool"] == "read_article"
