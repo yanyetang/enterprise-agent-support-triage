@@ -446,3 +446,22 @@ def test_a_reply_citing_no_article_gets_one_correction_request_and_a_grounded_fi
     assert len(follow_ups(claude.requests[-1])) == 1, "exactly one correction request was sent"
     assert result == ANSWER
     assert len(claude.requests) == 3
+
+
+def test_an_invalid_reply_with_no_sources_is_accepted_without_a_correction():
+    # Chit-chat, out-of-scope and harmful messages get a polite reply that rests on no article.
+    ticket = {"issue": "Thanks, you were very helpful!", "subject": "Thanks", "company": "Visa"}
+    invalid = {
+        "status": "replied",
+        "request_type": "invalid",
+        "product_area": "",
+        "response": "You're welcome. Have a great day!",
+        "justification": "A thank-you message; nothing to resolve.",
+        "sources": [],
+    }
+    claude = FakeClaude([reply(text(json.dumps(invalid)))])
+
+    result = triage(claude, ticket=ticket)
+
+    assert result == invalid
+    assert len(claude.requests) == 1, "no correction request was sent"
