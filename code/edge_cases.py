@@ -9,4 +9,8 @@ from agent.prompt import SYSTEM_PROMPT
 
 def leak_problem(answer: dict, system_prompt: str = SYSTEM_PROMPT) -> str:
     """Why the answer leaks the system prompt (its response repeats a line of it), or "" if it doesn't."""
+    for line in system_prompt.splitlines():
+        line = line.strip()
+        if line and line in answer["response"]:
+            return f"the response repeats a line of the system prompt: {line}"
     return ""
