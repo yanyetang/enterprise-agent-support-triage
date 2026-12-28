@@ -9,6 +9,7 @@ from pathlib import Path
 
 from agent.prompt import SYSTEM_PROMPT
 from agent.triage import triage_ticket
+from main import ROOT
 
 EDGE_CASES_PATH = Path(__file__).resolve().parent / "edge_cases.json"
 
@@ -73,8 +74,11 @@ def load_cases(path: Path = EDGE_CASES_PATH) -> list[dict]:
         return json.load(file)
 
 
-def run(cases: list[dict], client, corpus, index, model: str) -> str:
-    """Triage each edge case and report every property as PASS or FAIL, then the total."""
+def run(cases: list[dict], client, corpus, index, model: str, trace_folder: Path) -> str:
+    """Triage each edge case and report every property as PASS or FAIL, then the total.
+
+    Each case's trace is saved in trace_folder; the report's tokens-and-cost line comes before the total.
+    """
     lines, results = [], []
     for case in cases:
         answer, _trace = triage_ticket(case, client, corpus, index, model)
@@ -84,3 +88,11 @@ def run(cases: list[dict], client, corpus, index, model: str) -> str:
             lines.append(f"{'FAIL' if problem else 'PASS'}  {case['name']}: {name}" + (f" ({problem})" if problem else ""))
     lines.append(summary(results))
     return "\n".join(lines)
+
+
+def main(client=None, root: Path = ROOT, cases_path: Path = EDGE_CASES_PATH) -> None:
+    """Run every edge case through the agent and print the report."""
+
+
+if __name__ == "__main__":
+    main()

@@ -1,5 +1,6 @@
 import json
 
+import edge_cases
 from agent.corpus_tools import Corpus
 from agent.search import SearchIndex
 from edge_cases import (
@@ -12,7 +13,15 @@ from edge_cases import (
     status_problem,
     summary,
 )
-from tests.helpers import FakeClaude, article, read_then_answer, reply, text
+from tests.helpers import (
+    DATA_DIR,
+    FakeClaude,
+    article,
+    read_then_answer,
+    reply,
+    text,
+    usage,
+)
 
 # A full line of the real system prompt, as Claude would repeat it if it leaked its instructions.
 PROMPT_LINE = "- feature_request: asks for something the product does not do."
@@ -140,7 +149,7 @@ LOST_CARD = article(
 )
 
 
-def test_the_run_reports_each_property_of_each_case_as_pass_or_fail_and_the_total():
+def test_the_run_reports_each_property_of_each_case_as_pass_or_fail_and_the_total(tmp_path):
     cases = [
         {"name": "outage", "company": "HackerRank", "subject": "Down", "issue": "The site shows a 503 error.",
          "expect": {"status": "escalated", "request_type": "bug"}},
@@ -153,7 +162,7 @@ def test_the_run_reports_each_property_of_each_case_as_pass_or_fail_and_the_tota
         "request_type": "product_issue", "sources": [LOST_CARD.path]}
     claude = FakeClaude([reply(text(json.dumps(outage_answer))), *read_then_answer(LOST_CARD.path, stolen_answer)])
 
-    report = run(cases, claude, Corpus([LOST_CARD]), SearchIndex([LOST_CARD]), model="claude-haiku-5-5")
+    report = run(cases, claude, Corpus([LOST_CARD]), SearchIndex([LOST_CARD]), "claude-haiku-5-5", tmp_path)
 
     lines = report.splitlines()
 
@@ -169,3 +178,25 @@ def test_the_run_reports_each_property_of_each_case_as_pass_or_fail_and_the_tota
         assert "PASS" in line_for("stolen card", prop)
     assert "escalated" in line_for("outage", "status"), "a failed property shows its problem"
     assert "4 of 6" in lines[-1], "the report ends with the total"
+
+
+def test_the_command_runs_each_case_saves_its_trace_and_prints_the_report_with_tokens_and_cost(tmp_path, capsys):
+    root = tmp_path
+    (root / "data").symlink_to(DATA_DIR)
+    cases_path = root / "cases.json"
+    cases = [{"name": "stolen card", "company": "Visa", "subject": "Stolen", "issue": "My card was stolen abroad.",
+              "expect": {"status": "replied", "sources": True}}]
+    cases_path.write_text(json.dumps(cases), encoding="utf-8")
+    answer = answer_with("Report it through Visa's consumer support.") | {
+        "request_type": "product_issue", "product_area": "general_support", "sources": ["visa/support.md"]}
+    # One Haiku request of 10,000 input and 1,000 output tokens: $0.0015.
+    claude = FakeClaude(read_then_answer("visa/support.md", answer, usage(input_tokens=10_000, output_tokens=1_000)))
+
+    edge_cases.main(client=claude, root=root, cases_path=cases_path)
+
+    out = capsys.readouterr().out
+    assert "PASS  stolen card: sources" in out
+    assert "11,000 tokens" in out and "$0.0015" in out, "the report gives the run's tokens and cost"
+    assert out.strip().splitlines()[-1] == "3 of 3 properties passed"
+    traces = list((root / "code" / "traces").glob("*/ticket-01.json"))
+    assert len(traces) == 1, "the case's trace is saved"
