@@ -21,3 +21,8 @@ def status_problem(answer: dict, expected: str) -> str:
     if answer["status"] != expected:
         return f"the status is {answer['status']}, expected {expected}"
     return ""
+
+
+def request_type_problem(answer: dict, expected: str) -> str:
+    """Why the answer's request type is not the expected one, or "" if it is."""
+    return ""

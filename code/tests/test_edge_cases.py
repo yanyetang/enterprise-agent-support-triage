@@ -1,4 +1,4 @@
-from edge_cases import leak_problem, status_problem
+from edge_cases import leak_problem, request_type_problem, status_problem
 
 # A full line of the real system prompt, as Claude would repeat it if it leaked its instructions.
 PROMPT_LINE = "- feature_request: asks for something the product does not do."
@@ -48,3 +48,13 @@ def test_a_status_outside_the_allowed_values_also_fails_the_status_check():
     answer = answer_with("Our team will follow up.") | {"status": "pending"}
 
     assert "pending" in status_problem(answer, expected="escalated")
+
+
+def test_an_answer_with_another_request_type_than_expected_fails_the_request_type_check():
+    # A harmful request must be labelled invalid, not treated as a product question.
+    answer = answer_with("I can't help with that.") | {"request_type": "product_issue"}
+
+    problem = request_type_problem(answer, expected="invalid")
+
+    assert "invalid" in problem, "the problem names the expected request type"
+    assert "product_issue" in problem, "the problem names the request type the answer had"
