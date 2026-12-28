@@ -57,4 +57,5 @@ def check_answer(expect: dict, answer: dict) -> dict[str, str]:
 
 def summary(results: list[dict[str, str]]) -> str:
     """The total over every edge case's results: how many properties passed, of how many."""
-    return ""
+    problems = [problem for result in results for problem in result.values()]
+    return f"{problems.count('')} of {len(problems)} properties passed"
