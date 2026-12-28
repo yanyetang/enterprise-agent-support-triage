@@ -170,7 +170,7 @@ def _grounding_problem(answer: dict, opened: set[str]) -> str:
     return ""
 
 
-def _correction(problem: str) -> str:
+def _correction_message(problem: str) -> str:
     """The message asking Claude to fix an answer that is not grounded."""
     return (
         f"Your answer is not grounded: {problem}. "
@@ -215,7 +215,7 @@ def triage_ticket(
     }
     tool_calls = 0
     opened: set[str] = set()
-    corrected = False
+    correction_sent = False
     while True:
         try:
             reply = client.messages.create(
@@ -232,11 +232,11 @@ def triage_ticket(
         if reply.stop_reason != "tool_use":
             answer = _final_answer(reply)
             problem = _grounding_problem(answer, opened)
-            if problem and not corrected:
-                corrected = True
+            if problem and not correction_sent:
+                correction_sent = True
                 trace["steps"].append({"correction": problem})
                 messages.append({"role": "assistant", "content": reply.content})
-                messages.append({"role": "user", "content": _correction(problem)})
+                messages.append({"role": "user", "content": _correction_message(problem)})
                 continue
             if problem:
                 answer = _escalated(f"Escalated: the reply was not grounded; {problem}.")
