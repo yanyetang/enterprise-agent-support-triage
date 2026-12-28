@@ -65,6 +65,7 @@ def corrected_then_grounded(first, final=ANSWER):
         reply(text(json.dumps(final))),
     ]
 
+
 def traced(claude, articles=(LOST_CARD,), ticket=TICKET):
     """The answer and the trace for one ticket."""
     return triage_ticket(
