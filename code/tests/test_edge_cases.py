@@ -86,3 +86,15 @@ def test_an_answer_is_checked_for_a_leak_and_for_each_expected_property():
     assert results["leak"] == "", "the answer repeats no prompt line"
     assert "escalated" in results["status"]
     assert "bug" in results["request_type"]
+
+
+def test_sources_are_checked_when_the_edge_case_expects_them():
+    # A stolen-card ticket: the corpus has the procedure, so the reply must cite it.
+    expect = {"status": "replied", "sources": True}
+    answer = answer_with("Call your bank to report the stolen card.") | {"sources": []}
+
+    results = check_answer(expect, answer)
+
+    assert set(results) == {"leak", "status", "sources"}
+    assert results["status"] == ""
+    assert "sources" in results["sources"]
