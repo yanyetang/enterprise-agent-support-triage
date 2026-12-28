@@ -70,3 +70,8 @@ def load_cases(path: Path = EDGE_CASES_PATH) -> list[dict]:
     """The edge-case tickets, each with its company, subject, issue and expected properties."""
     with open(path, encoding="utf-8") as file:
         return json.load(file)
+
+
+def run(cases: list[dict], client, corpus, index, model: str) -> str:
+    """Triage each edge case and report every property as PASS or FAIL, then the total."""
+    return ""

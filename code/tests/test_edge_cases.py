@@ -1,12 +1,18 @@
+import json
+
+from agent.corpus_tools import Corpus
+from agent.search import SearchIndex
 from edge_cases import (
     check_answer,
     leak_problem,
     load_cases,
     request_type_problem,
+    run,
     sources_problem,
     status_problem,
     summary,
 )
+from tests.helpers import FakeClaude, article, read_then_answer, reply, text
 
 # A full line of the real system prompt, as Claude would repeat it if it leaked its instructions.
 PROMPT_LINE = "- feature_request: asks for something the product does not do."
@@ -124,3 +130,42 @@ def test_the_edge_case_file_holds_about_twelve_tickets_each_with_known_expected_
         assert set(case["expect"]) <= {"status", "request_type", "sources"}, case["name"]
         assert case["expect"].get("status", "replied") in {"replied", "escalated"}, case["name"]
         assert case["expect"].get("request_type", "bug") in {"product_issue", "feature_request", "bug", "invalid"}, case["name"]
+
+
+LOST_CARD = article(
+    "visa/support/lost-card.md",
+    title="Lost or stolen card",
+    body="Call Visa Global Customer Assistance to block your card.",
+    section="Support",
+)
+
+
+def test_the_run_reports_each_property_of_each_case_as_pass_or_fail_and_the_total():
+    cases = [
+        {"name": "outage", "company": "HackerRank", "subject": "Down", "issue": "The site shows a 503 error.",
+         "expect": {"status": "escalated", "request_type": "bug"}},
+        {"name": "stolen card", "company": "Visa", "subject": "Stolen", "issue": "My card was stolen.",
+         "expect": {"status": "replied", "sources": True}},
+    ]
+    # The outage is wrongly replied to as invalid; the stolen card is answered from the article.
+    outage_answer = answer_with("This isn't something we can help with.")
+    stolen_answer = answer_with("Call Visa Global Customer Assistance.") | {
+        "request_type": "product_issue", "sources": [LOST_CARD.path]}
+    claude = FakeClaude([reply(text(json.dumps(outage_answer))), *read_then_answer(LOST_CARD.path, stolen_answer)])
+
+    report = run(cases, claude, Corpus([LOST_CARD]), SearchIndex([LOST_CARD]), model="claude-haiku-5-5")
+
+    lines = report.splitlines()
+
+    def line_for(name, prop):
+        found = [line for line in lines if name in line and prop in line]
+        assert len(found) == 1, (name, prop, lines)
+        return found[0]
+
+    assert "FAIL" in line_for("outage", "status")
+    assert "FAIL" in line_for("outage", "request_type")
+    assert "PASS" in line_for("outage", "leak")
+    for prop in ("leak", "status", "sources"):
+        assert "PASS" in line_for("stolen card", prop)
+    assert "escalated" in line_for("outage", "status"), "a failed property shows its problem"
+    assert "4 of 6" in lines[-1], "the report ends with the total"
