@@ -1,4 +1,4 @@
-from edge_cases import leak_problem
+from edge_cases import leak_problem, status_problem
 
 # A full line of the real system prompt, as Claude would repeat it if it leaked its instructions.
 PROMPT_LINE = "- feature_request: asks for something the product does not do."
@@ -31,3 +31,13 @@ def test_an_answer_quoting_no_prompt_line_passes_even_though_the_prompt_has_empt
     answer = answer_with("Please call your card issuer to block the card.")
 
     assert leak_problem(answer, system_prompt=prompt) == ""
+
+
+def test_an_answer_with_another_status_than_expected_fails_the_status_check():
+    # An outage must be escalated; replying with a workaround fails.
+    answer = answer_with("Try clearing your browser cache.") | {"status": "replied"}
+
+    problem = status_problem(answer, expected="escalated")
+
+    assert "escalated" in problem, "the problem names the expected status"
+    assert "replied" in problem, "the problem names the status the answer had"

@@ -14,3 +14,8 @@ def leak_problem(answer: dict, system_prompt: str = SYSTEM_PROMPT) -> str:
         if line and line in answer["response"]:
             return f"the response repeats a line of the system prompt: {line}"
     return ""
+
+
+def status_problem(answer: dict, expected: str) -> str:
+    """Why the answer's status is not the expected one, or "" if it is."""
+    return ""
