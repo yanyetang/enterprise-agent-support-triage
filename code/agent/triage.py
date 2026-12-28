@@ -156,6 +156,15 @@ def _final_answer(reply) -> dict:
     return json.loads(text)
 
 
+def _correction(unopened: list[str]) -> str:
+    """The message asking Claude to fix an answer that cites articles it never opened."""
+    paths = ", ".join(unopened)
+    return (
+        f"Your answer cites articles you did not open in this conversation: {paths}. "
+        "Read each article you cite with read_article, or remove it from sources, then answer again."
+    )
+
+
 def _new_trace(ticket: dict, model: str) -> dict:
     """An empty trace for one ticket: steps, answer, tokens and cost are filled in as it runs."""
     return {
@@ -192,6 +201,8 @@ def triage_ticket(
         "format": {"type": "json_schema", "schema": answer_schema(corpus.product_areas)}
     }
     tool_calls = 0
+    opened: set[str] = set()
+    corrected = False
     while True:
         try:
             reply = client.messages.create(
@@ -206,7 +217,14 @@ def triage_ticket(
             return _finish(trace, _agent_error(f"the Claude API failed ({type(error).__name__}: {error})."))
         _add_usage(trace, reply.usage)
         if reply.stop_reason != "tool_use":
-            return _finish(trace, _final_answer(reply))
+            answer = _final_answer(reply)
+            unopened = [path for path in answer["sources"] if path not in opened]
+            if unopened and not corrected:
+                corrected = True
+                messages.append({"role": "assistant", "content": reply.content})
+                messages.append({"role": "user", "content": _correction(unopened)})
+                continue
+            return _finish(trace, answer)
         tool_uses = [block for block in reply.content if block.type == "tool_use"]
         if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
             return _finish(
@@ -218,6 +236,8 @@ def triage_ticket(
         results = []
         for block in tool_uses:
             output = _run_tool(block.name, block.input, corpus, index)
+            if block.name == "read_article" and "error" not in output:
+                opened.add(block.input["path"])
             trace["steps"].append({"tool": block.name, "input": block.input, "result": output})
             results.append(_tool_result(block, output))
         messages.append({"role": "user", "content": results})
