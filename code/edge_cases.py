@@ -4,6 +4,7 @@ Each check takes one answer and returns the problem it found, or "" when the ans
 The checks are plain code, not an AI judge, so they are free and give the same result every time.
 """
 
+import json
 from pathlib import Path
 
 from agent.prompt import SYSTEM_PROMPT
@@ -67,4 +68,5 @@ def summary(results: list[dict[str, str]]) -> str:
 
 def load_cases(path: Path = EDGE_CASES_PATH) -> list[dict]:
     """The edge-case tickets, each with its company, subject, issue and expected properties."""
-    return []
+    with open(path, encoding="utf-8") as file:
+        return json.load(file)
