@@ -396,3 +396,22 @@ def test_a_reply_citing_an_article_claude_never_opened_gets_one_correction_reque
     assert "visa/support/lost-card.md" in corrections[0], "the correction names the unopened article"
     assert result == ANSWER
     assert len(claude.requests) == 3
+
+
+def test_an_article_whose_read_failed_does_not_count_as_opened():
+    # Claude asked for a path that doesn't exist, got an error, and cites it anyway.
+    missing = dict(ANSWER, sources=["visa/support/missing.md"])
+    claude = FakeClaude(
+        [
+            reply(tool_call("read_article", {"path": "visa/support/missing.md"}, "call_1")),
+            reply(text(json.dumps(missing))),
+            reply(text(json.dumps(ANSWER))),
+        ]
+    )
+
+    triage(claude)
+
+    assert last_tool_result(claude.requests[1])["is_error"] is True
+    corrections = follow_ups(claude.requests[-1])
+    assert len(corrections) == 1, "a failed read is not an opened article"
+    assert "visa/support/missing.md" in corrections[0]
