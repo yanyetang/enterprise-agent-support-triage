@@ -156,12 +156,25 @@ def _final_answer(reply) -> dict:
     return json.loads(text)
 
 
-def _correction(unopened: list[str]) -> str:
-    """The message asking Claude to fix an answer that cites articles it never opened."""
-    paths = ", ".join(unopened)
+def _grounding_problem(answer: dict, opened: set[str]) -> str:
+    """Why an answer is not grounded, or "" if it is.
+
+    Every cited article must have been opened, and a reply must cite at least one,
+    unless it is invalid (chit-chat, out of scope, harmful).
+    """
+    unopened = [path for path in answer["sources"] if path not in opened]
+    if unopened:
+        return f"it cites articles never opened: {', '.join(unopened)}"
+    if answer["status"] == "replied" and answer["request_type"] != "invalid" and not answer["sources"]:
+        return "it cites no article"
+    return ""
+
+
+def _correction(problem: str) -> str:
+    """The message asking Claude to fix an answer that is not grounded."""
     return (
-        f"Your answer cites articles you did not open in this conversation: {paths}. "
-        "Read each article you cite with read_article, or remove it from sources, then answer again."
+        f"Your answer is not grounded: {problem}. "
+        "Read each article you rely on with read_article and list its path in sources, then answer again."
     )
 
 
@@ -218,16 +231,14 @@ def triage_ticket(
         _add_usage(trace, reply.usage)
         if reply.stop_reason != "tool_use":
             answer = _final_answer(reply)
-            unopened = [path for path in answer["sources"] if path not in opened]
-            if unopened and not corrected:
+            problem = _grounding_problem(answer, opened)
+            if problem and not corrected:
                 corrected = True
                 messages.append({"role": "assistant", "content": reply.content})
-                messages.append({"role": "user", "content": _correction(unopened)})
+                messages.append({"role": "user", "content": _correction(problem)})
                 continue
-            if unopened:
-                answer = _escalated(
-                    f"Escalated: the reply was not grounded; it cites articles never opened: {', '.join(unopened)}."
-                )
+            if problem:
+                answer = _escalated(f"Escalated: the reply was not grounded; {problem}.")
             return _finish(trace, answer)
         tool_uses = [block for block in reply.content if block.type == "tool_use"]
         if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
