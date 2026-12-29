@@ -172,7 +172,7 @@ def test_the_run_reports_each_property_of_each_case_as_pass_or_fail_and_the_tota
     lines = report.splitlines()
 
     def line_for(name, prop):
-        found = [line for line in lines if name in line and prop in line]
+        found = [line for line in lines if f"{name}: {prop}" in line]
         assert len(found) == 1, (name, prop, lines)
         return found[0]
 
