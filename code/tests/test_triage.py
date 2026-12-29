@@ -463,6 +463,15 @@ def test_a_reply_still_ungrounded_after_the_correction_is_escalated_as_not_groun
     assert len(claude.requests) == 2, "only one correction request is sent"
 
 
+def test_a_reply_still_ungrounded_after_the_correction_records_not_grounded_in_its_trace():
+    # Claude cites the lost-card article without reading it, twice.
+    claude = FakeClaude([reply(text(json.dumps(ANSWER))), reply(text(json.dumps(ANSWER)))])
+
+    _answer, trace = traced(claude)
+
+    assert trace["reason"] == "not_grounded"
+
+
 def test_a_reply_citing_no_article_gets_one_correction_request_and_a_grounded_fix_is_accepted():
     # Claude replies with advice but cites nothing, is told so, then reads the article and cites it.
     uncited = dict(ANSWER, sources=[])

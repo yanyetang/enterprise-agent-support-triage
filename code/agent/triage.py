@@ -202,9 +202,10 @@ def _add_usage(trace: dict, usage) -> None:
     trace["cost"] += request_cost(trace["model"], usage)
 
 
-def _finish(trace: dict, answer: dict) -> tuple[dict, dict]:
-    """The answer and the completed trace."""
+def _finish(trace: dict, answer: dict, reason: str = "") -> tuple[dict, dict]:
+    """The answer and the completed trace, with why the ticket ended ("" when nothing went wrong)."""
     trace["answer"] = answer
+    trace["reason"] = reason
     return answer, trace
 
 
@@ -237,17 +238,19 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
                 correction_sent = True
                 _send_correction(trace, messages, reply, problem)
                 continue
+            reason = ""
             if problem:
                 answer = _escalated(f"Escalated: the answer was not grounded; {problem}.")
-            return _finish(trace, answer)
+                reason = "not_grounded"
+            return _finish(trace, answer, reason)
         tool_uses = [block for block in reply.content if block.type == "tool_use"]
         if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
-            trace["reason"] = "tool_call_limit"
             return _finish(
                 trace,
                 _escalated(
                     f"Escalated: the tool-call limit ({MAX_TOOL_CALLS}) was reached before an answer was found."
                 ),
+                "tool_call_limit",
             )
         tool_calls += len(tool_uses)
         messages.append({"role": "assistant", "content": reply.content})
