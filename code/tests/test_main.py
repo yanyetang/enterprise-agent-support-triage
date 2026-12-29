@@ -27,7 +27,6 @@ def answer(n):
     return {
         "status": "replied",
         "request_type": "product_issue",
-        "product_area": "general_support",
         "response": f"Response {n}.",
         "justification": f"Justification {n}.",
         "sources": [SOURCE],
@@ -77,7 +76,7 @@ def project(tmp_path, tickets, sample_tickets=()):
 def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path, capsys):
     root = project(tmp_path, TICKETS)
     # An invalid answer cites no article, so no area applies: "" is allowed.
-    no_area = answer(3) | {"request_type": "invalid", "product_area": "", "sources": []}
+    no_area = answer(3) | {"request_type": "invalid", "sources": []}
     claude = answering([answer(1), answer(2), no_area])
 
     main.main([], client=claude, root=root)

@@ -1,4 +1,4 @@
-"""The shape of Claude's final answer, and the product-area names it may choose from.
+"""The shape of Claude's final answer, and the product-area names an answer may have.
 
 The names come from the corpus folders, in snake_case, with a few renames that
 match the labels in the sample tickets.
@@ -27,12 +27,12 @@ def area_of(path: str) -> str:
 
 
 def product_areas(articles: list[Article]) -> list[str]:
-    """The product-area names Claude may choose, sorted; "" means no area applies."""
+    """The product-area names an answer may have, sorted; "" means no area applies."""
     return sorted({area_of(article.path) for article in articles} | {""})
 
 
-def answer_schema(areas: list[str]) -> dict:
-    """The JSON schema of Claude's final answer, with product_area limited to areas."""
+def answer_schema() -> dict:
+    """The JSON schema of Claude's final answer; the product area is set by our code, not asked of Claude."""
     return {
         "type": "object",
         "properties": {
@@ -45,11 +45,6 @@ def answer_schema(areas: list[str]) -> dict:
                 "type": "string",
                 "enum": list(REQUEST_TYPES),
                 "description": "What kind of request the ticket is.",
-            },
-            "product_area": {
-                "type": "string",
-                "enum": areas,
-                "description": "The product area the ticket belongs to, or '' if none applies.",
             },
             "response": {
                 "type": "string",
@@ -64,7 +59,6 @@ def answer_schema(areas: list[str]) -> dict:
         "required": [
             "status",
             "request_type",
-            "product_area",
             "response",
             "justification",
             "sources",
