@@ -24,6 +24,10 @@ package = false
 pythonpath = ["."]
 testpaths = ["tests"]
 
+[tool.coverage.report]
+# Coverage of the project's own code; the tests themselves are left out.
+omit = ["tests/*"]
+
 [tool.ruff]
 # The project's own code (agent, main, tests) lives here, so imports sort the same from any folder.
 src = ["."]
