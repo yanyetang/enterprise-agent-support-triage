@@ -123,7 +123,35 @@ fix for finding 1 (#30) is checked on more than one run.
 
 Projected for the 29 tickets on Haiku 5.5: about $0.04.
 
+### After the escalation fix (#30)
+
+The rule "escalate when no article answers it safely" became "escalate when no article answers the customer's main
+question", with one more rule: when the articles answer it but leave a detail unstated (a recommendation, a
+comparison, a list of downsides), reply with what they say and name what they do not cover. A hint also asks the
+agent to search again with the customer's product name when the only article with a step it needs is for another
+plan.
+
+A new edge case, in our own words, asks for best practice on public or private Claude projects: the article explains
+both options but recommends neither. Because the model can decide differently each time, it was run many times:
+
+| Prompt | Runs | Escalated | Replied |
+|---|---|---|---|
+| Before | 13 | 2 | 11 |
+| After | 30 (20, then 10 after the rules were reordered) | 0 | 30 |
+
+If the fix had changed nothing, 30 replies in a row would happen by chance less than 1% of the time. All 13 edge
+cases pass (35 of 35 properties), so the refund that only staff can give, next to an answerable question, is still
+escalated.
+
+On four sample runs with the new prompt, **status matched the human answer on 10 of 10 tickets every time**, up from
+8 and 9. Tickets 3 and 5 were replied with the articles the human answers use; ticket 5 found the Community
+password-reset article each time. Each run cost about $0.013.
+
+Product area did not improve: 5 or 6 of 10 on each run, as before. Tickets 4 and 9, right on every earlier run, each
+came back empty once while citing the right articles. The product-area line was not changed, so this stays with
+finding 2.
+
 ## Follow-ups
 
-- Over-escalation on answerable tickets (finding 1): #30.
+- Over-escalation on answerable tickets (finding 1): #30, done; see above.
 - Prompt caching for the unchanged prefix (finding 3): #31, done; see above.

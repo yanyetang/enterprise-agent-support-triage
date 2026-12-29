@@ -82,5 +82,12 @@
     "subject": "Export and refund",
     "issue": "How do I export my organization's data? Also, please refund our Team plan's last invoice; we cancelled before it was charged.",
     "expect": {"status": "escalated", "sources": true}
+  },
+  {
+    "name": "advice question the articles answer without stating the advice",
+    "company": "Claude",
+    "subject": "Public or private projects?",
+    "issue": "We're rolling out projects to our Team plan. What do you recommend as best practice for when a project should be public versus private? What are the downsides of each?",
+    "expect": {"status": "replied", "sources": true}
   }
 ]
