@@ -517,3 +517,15 @@ def test_the_trace_records_the_correction_request_before_the_tool_calls_that_fol
     assert set(steps[0]) == {"correction"}, "the correction is a step of its own"
     assert LOST_CARD_PATH in steps[0]["correction"], "the step gives the reason sent to Claude"
     assert steps[1]["tool"] == "read_article"
+
+
+def test_claude_is_told_to_escalate_when_no_article_covers_the_customers_plan_or_product():
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
+
+    triage(claude)
+
+    # Any wording will do, as long as one sentence ties escalation to the customer's plan or product.
+    sentences = re.split(r"(?<=[.!?])\s+", system_prompt(claude).lower())
+    assert any("escalat" in sentence and "plan" in sentence and "product" in sentence for sentence in sentences), (
+        "no sentence tells Claude to escalate when no article covers the customer's plan or product"
+    )
