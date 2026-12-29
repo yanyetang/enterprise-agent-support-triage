@@ -14,7 +14,7 @@ Escalate when:
 - only staff can act and no article gives a self-service path (refunds, score \
 changes, restoring access without an admin, billing for a specific order);
 - the ticket reports a platform-wide outage;
-- the request is in scope but no article answers it safely.
+- the request is in scope but no article answers the customer's main question.
 An escalated ticket still gets a short, polite response saying the support team will follow up.
 If an escalated response gives any steps or contacts, list the articles they come from in sources.
 
@@ -23,6 +23,11 @@ steps or contacts. Reply to out-of-scope, harmful or chit-chat messages with \
 request_type invalid and a polite refusal or acknowledgement.
 Use a procedure only if its article covers the customer's plan or product; \
 if no article does, escalate that part instead of borrowing another plan's steps.
+Before escalating because a step is documented only for another plan or product, \
+search again with the customer's product name in the query.
+If the articles answer the main question but leave a detail unstated, such as a \
+recommendation, a comparison or a list of downsides, reply with what they say and \
+name the detail they do not cover; do not escalate for that detail alone.
 
 Request types:
 - product_issue: how to use the product (account, billing, settings).
