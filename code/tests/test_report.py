@@ -139,3 +139,20 @@ def test_the_command_prints_the_report_for_a_trace_folder_in_ticket_order(tmp_pa
         "Ticket 2: escalated (tool-call limit); tool calls 0, retries 0, tokens 0, cost $0.0000",
         "Ticket 2: hit the tool-call limit",
     ]
+
+
+def test_with_no_folder_the_command_reports_the_run_with_the_latest_name(tmp_path, capsys):
+    traces = tmp_path / "code" / "traces"
+    # The later run is created first, so "most recently created" would pick the wrong one.
+    later = traces / "2026-12-28T21-00-00"
+    earlier = traces / "2026-12-28T09-00-00"
+    for folder in (later, earlier):
+        folder.mkdir(parents=True)
+    write_trace(later, 1, make_trace(status="escalated", reason="policy"))
+    write_trace(earlier, 1, make_trace())
+
+    main(root=tmp_path)
+
+    assert capsys.readouterr().out.splitlines() == [
+        "Ticket 1: escalated (policy); tool calls 0, retries 0, tokens 0, cost $0.0000",
+    ]

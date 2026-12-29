@@ -57,6 +57,9 @@ def report(traces: list[dict]) -> str:
 
 def main(folder: Path | None = None, root: Path = ROOT) -> None:
     """Print the report for a run's trace folder; the newest folder under code/traces when none is given."""
+    if folder is None:
+        # Run folders are named by start time (2026-12-28T22-06-09), so the greatest name is the newest run.
+        folder = max((root / "code" / "traces").iterdir())
     paths = sorted(folder.glob("ticket-*.json"))
     traces = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
     print(report(traces))
