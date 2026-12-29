@@ -74,7 +74,9 @@ def test_a_search_that_found_nothing_is_flagged_with_its_query():
     lines = report([trace]).splitlines()
 
     assert 'Ticket 1: search "kubernetes" found nothing' in lines, lines
-    assert not any("lost card" in line for line in lines), "a search with results is not flagged"
+    assert not any(line.startswith('Ticket 1: search "lost card"') for line in lines), (
+        "a search with results is not flagged"
+    )
 
 
 def test_a_search_whose_top_score_is_under_1_6_per_query_word_is_flagged_as_weak():
@@ -86,7 +88,9 @@ def test_a_search_whose_top_score_is_under_1_6_per_query_word_is_flagged_as_weak
     lines = report([trace]).splitlines()
 
     assert 'Ticket 1: search "card declined" was weak (1.5 per word)' in lines, lines
-    assert not any("lost lost card" in line for line in lines), "a search at 1.7 per word is not weak"
+    assert not any(line.startswith('Ticket 1: search "lost lost card"') for line in lines), (
+        "a search at 1.7 per word is not weak"
+    )
 
 
 def test_only_a_reply_that_rests_on_a_single_source_is_flagged():
@@ -104,3 +108,18 @@ def test_only_a_reply_that_rests_on_a_single_source_is_flagged():
     assert not any(line.startswith(("Ticket 2: replied on", "Ticket 3: replied on")) for line in lines), (
         "two sources, or an escalation, are not flagged"
     )
+
+
+def test_a_ticket_that_searched_more_than_once_lists_its_queries_in_order_after_the_flags():
+    correction = {"correction": "the answer cites no article"}
+    reworded = make_trace(
+        [search_step("lost card"), search_step("stolen card"), correction, search_step("card stolen abroad")],
+        sources=["visa/support/lost-card.md"],  # flagged as a single source, so the report has a flag
+    )
+    searched_once = make_trace([search_step("card declined")])
+
+    lines = report([reworded, searched_once]).splitlines()
+
+    # Last line: after the ticket lines and after the flags (this ticket has two).
+    assert lines[-1] == 'Ticket 1 reworded: "lost card" -> "stolen card" -> "card stolen abroad"', lines
+    assert not any(line.startswith("Ticket 2 reworded") for line in lines), "one search is not a rewording"

@@ -17,8 +17,8 @@ WEAK_SCORE_PER_WORD = 1.6
 
 
 def report(traces: list[dict]) -> str:
-    """The report for one run's traces, in ticket order: a line per ticket, then the flags."""
-    lines, flags = [], []
+    """The report for one run's traces, in ticket order: a line per ticket, the flags, then the reworded queries."""
+    lines, flags, reworded = [], [], []
     for n, trace in enumerate(traces, start=1):
         tool_calls = sum(1 for step in trace["steps"] if "tool" in step)
         retries = sum(1 for step in trace["steps"] if "correction" in step)
@@ -45,4 +45,7 @@ def report(traces: list[dict]) -> str:
             per_word = step["scores"][0] / len(set(tokenize(query)))
             if per_word < WEAK_SCORE_PER_WORD:
                 flags.append(f'Ticket {n}: search "{query}" was weak ({per_word:.1f} per word)')
-    return "\n".join(lines + flags)
+        queries = [step["input"]["query"] for step in trace["steps"] if step.get("tool") == "search_corpus"]
+        if len(queries) > 1:
+            reworded.append(f"Ticket {n} reworded: " + " -> ".join(f'"{query}"' for query in queries))
+    return "\n".join(lines + flags + reworded)
