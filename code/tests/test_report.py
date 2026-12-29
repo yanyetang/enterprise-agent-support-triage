@@ -28,3 +28,16 @@ def test_a_ticket_that_hit_the_tool_call_limit_is_reported_with_that_reason_and_
 
     assert any(line.startswith("Ticket 1: escalated (tool-call limit)") for line in lines), lines
     assert "Ticket 1: hit the tool-call limit" in lines, lines
+
+
+def test_a_grounding_retry_is_flagged_whether_or_not_the_retried_answer_was_grounded():
+    correction = {"correction": "the answer cites visa/support/lost-card.md, which was not opened"}
+    still_ungrounded = make_trace([correction], status="escalated", reason="not_grounded")
+    fixed_on_retry = make_trace([correction, search_step("lost card")])
+
+    lines = report([still_ungrounded, fixed_on_retry]).splitlines()
+
+    assert any(line.startswith("Ticket 1: escalated (not grounded)") for line in lines), lines
+    assert any(line.startswith("Ticket 2: replied") for line in lines), lines
+    assert "Ticket 1: needed a grounding retry" in lines, lines
+    assert "Ticket 2: needed a grounding retry" in lines, lines
