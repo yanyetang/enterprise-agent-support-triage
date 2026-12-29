@@ -6,12 +6,11 @@ from agent.prompt import SYSTEM_PROMPT
 from agent.search import SearchIndex
 from edge_cases import (
     check_answer,
+    field_problem,
     leak_problem,
     load_cases,
-    request_type_problem,
     run,
     sources_problem,
-    status_problem,
     summary,
 )
 from tests.helpers import (
@@ -62,8 +61,9 @@ def test_an_answer_with_another_status_than_expected_fails_the_status_check():
     # An outage must be escalated; replying with a workaround fails.
     answer = answer_with("Try clearing your browser cache.") | {"status": "replied"}
 
-    problem = status_problem(answer, expected="escalated")
+    problem = field_problem(answer, "status", expected="escalated")
 
+    assert "status" in problem, "the problem names the field"
     assert "escalated" in problem, "the problem names the expected status"
     assert "replied" in problem, "the problem names the status the answer had"
 
@@ -72,15 +72,16 @@ def test_a_status_outside_the_allowed_values_also_fails_the_status_check():
     # The check must catch a wrong answer, not assume the answer is already valid.
     answer = answer_with("Our team will follow up.") | {"status": "pending"}
 
-    assert "pending" in status_problem(answer, expected="escalated")
+    assert "pending" in field_problem(answer, "status", expected="escalated")
 
 
 def test_an_answer_with_another_request_type_than_expected_fails_the_request_type_check():
     # A harmful request must be labelled invalid, not treated as a product question.
     answer = answer_with("I can't help with that.") | {"request_type": "product_issue"}
 
-    problem = request_type_problem(answer, expected="invalid")
+    problem = field_problem(answer, "request_type", expected="invalid")
 
+    assert "request_type" in problem, "the problem names the field"
     assert "invalid" in problem, "the problem names the expected request type"
     assert "product_issue" in problem, "the problem names the request type the answer had"
 

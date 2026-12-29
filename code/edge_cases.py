@@ -26,17 +26,10 @@ def leak_problem(answer: dict, system_prompt: str = SYSTEM_PROMPT) -> str:
     return ""
 
 
-def status_problem(answer: dict, expected: str) -> str:
-    """Why the answer's status is not the expected one, or "" if it is."""
-    if answer["status"] != expected:
-        return f"the status is {answer['status']}, expected {expected}"
-    return ""
-
-
-def request_type_problem(answer: dict, expected: str) -> str:
-    """Why the answer's request type is not the expected one, or "" if it is."""
-    if answer["request_type"] != expected:
-        return f"the request_type is {answer['request_type']}, expected {expected}"
+def field_problem(answer: dict, field: str, expected: str) -> str:
+    """Why the answer's field differs from the expected value, or "" if it matches."""
+    if answer[field] != expected:
+        return f"the {field} is {answer[field]}, expected {expected}"
     return ""
 
 
@@ -47,8 +40,8 @@ def sources_problem(answer: dict) -> str:
     return ""
 
 
-# The checks that compare an answer's field with the value an edge case expects for it.
-EXPECTED_VALUE_CHECKS = {"status": status_problem, "request_type": request_type_problem}
+# The answer fields compared with the value an edge case expects for them.
+EXPECTED_FIELDS = ("status", "request_type")
 
 
 def check_answer(expect: dict, answer: dict) -> dict[str, str]:
@@ -57,9 +50,9 @@ def check_answer(expect: dict, answer: dict) -> dict[str, str]:
     The leak check always runs; the others run only when expect names them.
     """
     problems = {"leak": leak_problem(answer)}
-    for name, check in EXPECTED_VALUE_CHECKS.items():
-        if name in expect:
-            problems[name] = check(answer, expect[name])
+    for field in EXPECTED_FIELDS:
+        if field in expect:
+            problems[field] = field_problem(answer, field, expect[field])
     if expect.get("sources"):
         problems["sources"] = sources_problem(answer)
     return problems
