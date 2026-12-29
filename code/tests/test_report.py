@@ -156,3 +156,18 @@ def test_with_no_folder_the_command_reports_the_run_with_the_latest_name(tmp_pat
     assert capsys.readouterr().out.splitlines() == [
         "Ticket 1: escalated (policy); tool calls 0, retries 0, tokens 0, cost $0.0000",
     ]
+
+
+def test_a_folder_saved_before_the_report_existed_stops_with_a_message_saying_what_to_do(tmp_path, capsys):
+    old = make_trace()
+    del old["reason"]  # runs before this report recorded no reason
+    write_trace(tmp_path, 1, old)
+
+    with pytest.raises(SystemExit) as stopped:
+        main(tmp_path)
+
+    assert str(stopped.value) == (
+        f'{tmp_path} was saved before the report existed (no "reason" in ticket-01.json); '
+        "run the agent again to get a report"
+    )
+    assert capsys.readouterr().out == "", "no partial report is printed"

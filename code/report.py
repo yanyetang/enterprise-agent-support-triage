@@ -1,6 +1,7 @@
 """The run report: where the agent struggled, read from a run's saved traces alone (no API calls)."""
 
 import json
+import sys
 from pathlib import Path
 
 from agent.search import tokenize
@@ -62,4 +63,10 @@ def main(folder: Path | None = None, root: Path = ROOT) -> None:
         folder = max((root / "code" / "traces").iterdir())
     paths = sorted(folder.glob("ticket-*.json"))
     traces = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+    # One run is saved by one version of the agent: if ticket 1 has a reason, so does every ticket.
+    if "reason" not in traces[0]:
+        sys.exit(
+            f'{folder} was saved before the report existed (no "reason" in {paths[0].name}); '
+            "run the agent again to get a report"
+        )
     print(report(traces))
