@@ -70,3 +70,7 @@ def main(folder: Path | None = None, root: Path = ROOT) -> None:
             "run the agent again to get a report"
         )
     print(report(traces))
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]) if len(sys.argv) > 1 else None)

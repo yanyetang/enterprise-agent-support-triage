@@ -1,7 +1,13 @@
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from main import write_trace
 from report import main, report
+
+CODE_DIR = Path(__file__).resolve().parents[1]
 
 
 def search_step(query, paths=("visa/support/lost-card.md",), scores=None):
@@ -171,3 +177,17 @@ def test_a_folder_saved_before_the_report_existed_stops_with_a_message_saying_wh
         "run the agent again to get a report"
     )
     assert capsys.readouterr().out == "", "no partial report is printed"
+
+
+def test_running_report_py_from_the_terminal_with_a_folder_prints_its_report(tmp_path):
+    write_trace(tmp_path, 1, make_trace(status="escalated", reason="policy"))
+
+    # The real command, in its own process, as you would type it in code/.
+    # check=False: the exit code is asserted below, with the error output as the message.
+    command = [sys.executable, "report.py", str(tmp_path)]
+    done = subprocess.run(command, check=False, cwd=CODE_DIR, capture_output=True, text=True, timeout=60)
+
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines() == [
+        "Ticket 1: escalated (policy); tool calls 0, retries 0, tokens 0, cost $0.0000",
+    ]
