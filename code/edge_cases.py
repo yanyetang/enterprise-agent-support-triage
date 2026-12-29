@@ -84,7 +84,9 @@ def run(cases: list[dict], client, corpus, index, model: str, trace_folder: Path
         problems = check_answer(case["expect"], answer)
         results.append(problems)
         for name, problem in problems.items():
-            lines.append(f"{'FAIL' if problem else 'PASS'}  {case['name']}: {name}" + (f" ({problem})" if problem else ""))
+            marker = "FAIL" if problem else "PASS"
+            detail = f" ({problem})" if problem else ""
+            lines.append(f"{marker}  {case['name']}: {name}{detail}")
     lines.append(f"Total: {tokens:,} tokens, ${cost:.4f}; traces in {trace_folder}")
     lines.append(summary(results))
     return "\n".join(lines)
