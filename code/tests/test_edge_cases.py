@@ -139,8 +139,11 @@ def test_the_edge_case_file_holds_about_twelve_tickets_each_with_known_expected_
             assert isinstance(case[field], str), (case["name"], field)
         # A misspelt key would be skipped silently by check_answer, so only known keys are allowed.
         assert set(case["expect"]) <= {"status", "request_type", "sources"}, case["name"]
-        assert case["expect"].get("status", "replied") in {"replied", "escalated"}, case["name"]
-        assert case["expect"].get("request_type", "bug") in {"product_issue", "feature_request", "bug", "invalid"}, case["name"]
+        expect = case["expect"]
+        if "status" in expect:
+            assert expect["status"] in {"replied", "escalated"}, case["name"]
+        if "request_type" in expect:
+            assert expect["request_type"] in {"product_issue", "feature_request", "bug", "invalid"}, case["name"]
 
 
 LOST_CARD = article(
