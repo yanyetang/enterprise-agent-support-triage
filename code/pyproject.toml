@@ -35,3 +35,8 @@ source_paths = ["agent", "main.py", "edge_cases.py", "report.py"]
 also_copy = ["edge_cases.json"]
 do_not_mutate = ["agent/prompt.py"]
 mutants_dir = "../.mutmut"
+# The terminal test runs report.py in a child process, which cannot load mutmut's copy of the code.
+pytest_add_cli_args = [
+    "--deselect",
+    "tests/test_report.py::test_running_report_py_from_the_terminal_with_a_folder_prints_its_report",
+]
