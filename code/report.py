@@ -1,7 +1,12 @@
 """The run report: where the agent struggled, read from a run's saved traces alone (no API calls)."""
 
 # Why a ticket was escalated, as the agent loop records it in the trace, in readable words.
-REASONS = {"tool_call_limit": "tool-call limit", "not_grounded": "not grounded"}
+REASONS = {
+    "tool_call_limit": "tool-call limit",
+    "not_grounded": "not grounded",
+    "agent_error": "agent error",
+    "policy": "policy",
+}
 
 
 def report(traces: list[dict]) -> str:

@@ -1,3 +1,5 @@
+import pytest
+
 from report import report
 
 
@@ -53,3 +55,12 @@ def test_each_ticket_line_shows_its_tool_calls_retries_tokens_and_cost():
 
     # Two tool calls (the correction is not one), 1,200 + 300 tokens, and the cost to four decimal places.
     assert "Ticket 1: replied; tool calls 2, retries 1, tokens 1,500, cost $0.0004" in lines, lines
+
+
+@pytest.mark.parametrize(("reason", "words"), [("agent_error", "agent error"), ("policy", "policy")])
+def test_an_agent_error_or_a_policy_escalation_is_reported_with_its_reason_in_words(reason, words):
+    trace = make_trace(status="escalated", reason=reason)
+
+    lines = report([trace]).splitlines()
+
+    assert any(line.startswith(f"Ticket 1: escalated ({words});") for line in lines), lines
