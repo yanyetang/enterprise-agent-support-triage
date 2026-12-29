@@ -8,12 +8,16 @@ def report(traces: list[dict]) -> str:
     """The report for one run's traces, in ticket order: a line per ticket, then the flags."""
     lines, flags = [], []
     for n, trace in enumerate(traces, start=1):
+        tool_calls = sum(1 for step in trace["steps"] if "tool" in step)
+        retries = sum(1 for step in trace["steps"] if "correction" in step)
+        tokens = sum(trace["usage"].values())
         line = f"Ticket {n}: {trace['answer']['status']}"
         if trace["reason"]:
             line += f" ({REASONS[trace['reason']]})"
+        line += f"; tool calls {tool_calls}, retries {retries}, tokens {tokens:,}, cost ${trace['cost']:.4f}"
         lines.append(line)
         if trace["reason"] == "tool_call_limit":
             flags.append(f"Ticket {n}: hit the tool-call limit")
-        if any("correction" in step for step in trace["steps"]):
+        if retries:
             flags.append(f"Ticket {n}: needed a grounding retry")
     return "\n".join(lines + flags)

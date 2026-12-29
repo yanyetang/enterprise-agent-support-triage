@@ -7,7 +7,7 @@ def search_step(query, paths=("visa/support/lost-card.md",)):
     return {"tool": "search_corpus", "input": {"query": query}, "result": {"results": results}}
 
 
-def make_trace(steps=(), status="replied", reason="", cost=0.0):
+def make_trace(steps=(), status="replied", reason="", usage=None, cost=0.0):
     """A saved trace with the fields the report reads; tokens and cost default to nothing spent."""
     return {
         "ticket": {"issue": "I lost my card.", "subject": "Lost card", "company": "Visa"},
@@ -15,7 +15,7 @@ def make_trace(steps=(), status="replied", reason="", cost=0.0):
         "steps": list(steps),
         "answer": {"status": status, "justification": "Justification.", "sources": []},
         "reason": reason,
-        "usage": {"input_tokens": 0, "output_tokens": 0},
+        "usage": usage or {"input_tokens": 0, "output_tokens": 0},
         "cost": cost,
     }
 
@@ -41,3 +41,15 @@ def test_a_grounding_retry_is_flagged_whether_or_not_the_retried_answer_was_grou
     assert any(line.startswith("Ticket 2: replied") for line in lines), lines
     assert "Ticket 1: needed a grounding retry" in lines, lines
     assert "Ticket 2: needed a grounding retry" in lines, lines
+
+
+def test_each_ticket_line_shows_its_tool_calls_retries_tokens_and_cost():
+    correction = {"correction": "the answer cites no article"}
+    steps = [search_step("lost card"), correction, search_step("lost card abroad")]
+    tokens = {"input_tokens": 1_200, "output_tokens": 300}
+    trace = make_trace(steps, usage=tokens, cost=0.00037)
+
+    lines = report([trace]).splitlines()
+
+    # Two tool calls (the correction is not one), 1,200 + 300 tokens, and the cost to four decimal places.
+    assert "Ticket 1: replied; tool calls 2, retries 1, tokens 1,500, cost $0.0004" in lines, lines
