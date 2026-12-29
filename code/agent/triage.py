@@ -79,10 +79,7 @@ def _tool_definitions(companies: list[str]) -> list[dict]:
                 "company": company,
                 "section": {
                     "type": "string",
-                    "description": (
-                        "The section whose articles to list. "
-                        "Use list_sections to find valid sections."
-                    ),
+                    "description": ("The section whose articles to list. Use list_sections to find valid sections."),
                 },
             },
             required=["company", "section"],
@@ -140,8 +137,7 @@ def is_agent_error(answer: dict) -> bool:
 def _ticket_message(ticket: dict) -> str:
     """The ticket fenced in <ticket> tags, its text escaped so it cannot close a tag."""
     fields = "\n".join(
-        f"<{name}>{html.escape(ticket[name], quote=False)}</{name}>"
-        for name in ("company", "subject", "issue")
+        f"<{name}>{html.escape(ticket[name], quote=False)}</{name}>" for name in ("company", "subject", "issue")
     )
     return f"<ticket>\n{fields}\n</ticket>"
 
@@ -211,16 +207,12 @@ def _finish(trace: dict, answer: dict) -> tuple[dict, dict]:
     return answer, trace
 
 
-def triage_ticket(
-    ticket: dict, client, corpus: Corpus, index: SearchIndex, model: str
-) -> tuple[dict, dict]:
+def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, model: str) -> tuple[dict, dict]:
     """The six-field answer for one ticket, and its trace: tool calls, answer, tokens and cost."""
     trace = _new_trace(ticket, model)
     messages: list[dict] = [{"role": "user", "content": _ticket_message(ticket)}]
     tools = _tool_definitions(corpus.companies)
-    output_config = {
-        "format": {"type": "json_schema", "schema": answer_schema(corpus.product_areas)}
-    }
+    output_config = {"format": {"type": "json_schema", "schema": answer_schema(corpus.product_areas)}}
     tool_calls = 0
     opened: set[str] = set()
     correction_sent = False
@@ -251,7 +243,9 @@ def triage_ticket(
         if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
             return _finish(
                 trace,
-                _escalated(f"Escalated: the tool-call limit ({MAX_TOOL_CALLS}) was reached before an answer was found."),
+                _escalated(
+                    f"Escalated: the tool-call limit ({MAX_TOOL_CALLS}) was reached before an answer was found."
+                ),
             )
         tool_calls += len(tool_uses)
         messages.append({"role": "assistant", "content": reply.content})

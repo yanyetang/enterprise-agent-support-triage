@@ -46,10 +46,7 @@ def test_sections_are_listed_alphabetically_with_their_article_counts():
 def test_the_sections_of_the_three_companies_cover_all_770_articles():
     corpus = Corpus(load_corpus(DATA_DIR))
 
-    total = sum(
-        sum(corpus.list_sections(company)["sections"].values())
-        for company in ("hackerrank", "claude", "visa")
-    )
+    total = sum(sum(corpus.list_sections(company)["sections"].values()) for company in ("hackerrank", "claude", "visa"))
 
     assert total == 770
 

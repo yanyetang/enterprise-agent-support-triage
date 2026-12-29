@@ -84,8 +84,26 @@ def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path, capsys):
     assert output.is_file(), "no output.csv was written"
     assert read_csv(output) == [
         HEADER,
-        ["I lost my card abroad.", "Lost card", "Visa", "Response 1.", "general_support", "replied", "product_issue", "Justification 1."],
-        ["How long do tests stay active?", "Test expiry", "HackerRank", "Response 2.", "general_support", "replied", "product_issue", "Justification 2."],
+        [
+            "I lost my card abroad.",
+            "Lost card",
+            "Visa",
+            "Response 1.",
+            "general_support",
+            "replied",
+            "product_issue",
+            "Justification 1.",
+        ],
+        [
+            "How long do tests stay active?",
+            "Test expiry",
+            "HackerRank",
+            "Response 2.",
+            "general_support",
+            "replied",
+            "product_issue",
+            "Justification 2.",
+        ],
         ["Can Claude read PDFs?", "", "Claude", "Response 3.", "", "replied", "product_issue", "Justification 3."],
     ]
     assert "0 of 3 tickets ended in an agent error" in capsys.readouterr().out
@@ -94,12 +112,24 @@ def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path, capsys):
 def test_sample_run_writes_only_the_sample_file(tmp_path):
     # The sample file also carries the expected answers; the agent must read only the ticket.
     sample = [
-        {"Issue": "My card was declined.", "Subject": "Declined", "Company": "Visa",
-         "Response": "Expected.", "Product Area": "general_support", "Status": "Replied",
-         "Request Type": "product_issue"},
-        {"Issue": "How do I reset my password?", "Subject": "", "Company": "None",
-         "Response": "Expected.", "Product Area": "", "Status": "Replied",
-         "Request Type": "product_issue"},
+        {
+            "Issue": "My card was declined.",
+            "Subject": "Declined",
+            "Company": "Visa",
+            "Response": "Expected.",
+            "Product Area": "general_support",
+            "Status": "Replied",
+            "Request Type": "product_issue",
+        },
+        {
+            "Issue": "How do I reset my password?",
+            "Subject": "",
+            "Company": "None",
+            "Response": "Expected.",
+            "Product Area": "",
+            "Status": "Replied",
+            "Request Type": "product_issue",
+        },
     ]
     # As many real tickets as sample ones, so reading the wrong file shows up as the wrong output.
     root = project(tmp_path, TICKETS[:2], sample_tickets=sample)
@@ -113,8 +143,26 @@ def test_sample_run_writes_only_the_sample_file(tmp_path):
     assert sample_output.is_file(), "no code/runs/sample_output.csv was written"
     assert read_csv(sample_output) == [
         HEADER,
-        ["My card was declined.", "Declined", "Visa", "Response 1.", "general_support", "replied", "product_issue", "Justification 1."],
-        ["How do I reset my password?", "", "None", "Response 2.", "general_support", "replied", "product_issue", "Justification 2."],
+        [
+            "My card was declined.",
+            "Declined",
+            "Visa",
+            "Response 1.",
+            "general_support",
+            "replied",
+            "product_issue",
+            "Justification 1.",
+        ],
+        [
+            "How do I reset my password?",
+            "",
+            "None",
+            "Response 2.",
+            "general_support",
+            "replied",
+            "product_issue",
+            "Justification 2.",
+        ],
     ]
     assert real_output.read_text() == "previous full run\n"
 

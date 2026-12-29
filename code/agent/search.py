@@ -67,9 +67,7 @@ class SearchIndex:
         stems_per_article = [tokenize(_indexed_text(article)) for article in articles]
         self._counts = [Counter(stems) for stems in stems_per_article]
         self._lengths = [len(stems) for stems in stems_per_article]
-        self._avg_length = (
-            sum(self._lengths) / len(self._lengths) if self._lengths else 0
-        )
+        self._avg_length = sum(self._lengths) / len(self._lengths) if self._lengths else 0
         self._doc_freqs: Counter[str] = Counter()
         for counts in self._counts:
             self._doc_freqs.update(counts.keys())
@@ -82,16 +80,10 @@ class SearchIndex:
                 tf = counts[stem]
                 df = self._doc_freqs[stem]
                 idf = math.log((article_count - df + 0.5) / (df + 0.5) + 1)
-                score += (
-                    idf
-                    * (tf * (K1 + 1))
-                    / (tf + K1 * (1 - B + B * length / self._avg_length))
-                )
+                score += idf * (tf * (K1 + 1)) / (tf + K1 * (1 - B + B * length / self._avg_length))
         return score
 
-    def search(
-        self, query: str, company: str | None = None, limit: int = 5
-    ) -> list[SearchResult]:
+    def search(self, query: str, company: str | None = None, limit: int = 5) -> list[SearchResult]:
         """The best-matching articles for query, best first; only articles that match."""
         query_stems = set(tokenize(query))
         ranked = []

@@ -61,9 +61,7 @@ def corrected_then_grounded(first, final=ANSWER):
 
 def traced(claude, articles=(LOST_CARD,), ticket=TICKET):
     """The answer and the trace for one ticket."""
-    return triage_ticket(
-        ticket, claude, Corpus(list(articles)), SearchIndex(list(articles)), model="claude-haiku-5-5"
-    )
+    return triage_ticket(ticket, claude, Corpus(list(articles)), SearchIndex(list(articles)), model="claude-haiku-5-5")
 
 
 def triage(claude, articles=(LOST_CARD,), ticket=TICKET):
@@ -166,9 +164,7 @@ def test_browsing_tools_run_and_an_unknown_tool_comes_back_as_an_error_result():
     assert json.loads(sections["content"]) == {"sections": {"Support": 1}}
     assert not sections.get("is_error", False)
     articles = last_tool_result(claude.requests[2])
-    assert json.loads(articles["content"]) == {
-        "articles": {LOST_CARD_PATH: "Lost or stolen card"}
-    }
+    assert json.loads(articles["content"]) == {"articles": {LOST_CARD_PATH: "Lost or stolen card"}}
     unknown = last_tool_result(claude.requests[3])
     assert "delete_everything" in json.loads(unknown["content"])["error"]
     assert unknown.get("is_error") is True
@@ -336,12 +332,18 @@ def test_an_error_that_is_not_from_the_api_is_not_hidden_as_an_agent_error():
 def test_the_trace_records_each_tool_call_the_answer_and_the_tokens_and_cost():
     claude = FakeClaude(
         [
-            reply(tool_call("search_corpus", {"query": "lost card", "company": "visa"}, "call_1"),
-                  usage_=usage(input_tokens=1_000, output_tokens=100)),
-            reply(tool_call("read_article", {"path": LOST_CARD_PATH}, "call_2"),
-                  usage_=usage(input_tokens=2_000, output_tokens=100, cache_read_input_tokens=1_000)),
-            reply(text(json.dumps(ANSWER)),
-                  usage_=usage(input_tokens=3_000, output_tokens=200, cache_creation_input_tokens=500)),
+            reply(
+                tool_call("search_corpus", {"query": "lost card", "company": "visa"}, "call_1"),
+                usage_=usage(input_tokens=1_000, output_tokens=100),
+            ),
+            reply(
+                tool_call("read_article", {"path": LOST_CARD_PATH}, "call_2"),
+                usage_=usage(input_tokens=2_000, output_tokens=100, cache_read_input_tokens=1_000),
+            ),
+            reply(
+                text(json.dumps(ANSWER)),
+                usage_=usage(input_tokens=3_000, output_tokens=200, cache_creation_input_tokens=500),
+            ),
         ]
     )
 
@@ -380,7 +382,7 @@ def test_cache_counts_the_api_leaves_out_count_as_zero_tokens_and_cost():
                 output_tokens=100,
                 cache_creation_input_tokens=None,
                 cache_read_input_tokens=None,
-            )
+            ),
         )
     )
 

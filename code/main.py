@@ -41,9 +41,7 @@ NO_KEY = (
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Triage support tickets using the local support corpus."
-    )
+    parser = argparse.ArgumentParser(description="Triage support tickets using the local support corpus.")
     parser.add_argument(
         "--sample",
         action="store_true",
@@ -158,22 +156,17 @@ def main(argv: list[str] | None = None, client=None, root: Path = ROOT) -> None:
     corpus, index = Corpus(articles), SearchIndex(articles)
     trace_folder = new_trace_folder(root)
     tickets = read_tickets(source)
-    rows, tokens, cost, budget_reached = run_tickets(
-        tickets, client, corpus, index, trace_folder, args.max_cost
-    )
+    rows, tokens, cost, budget_reached = run_tickets(tickets, client, corpus, index, trace_folder, args.max_cost)
     print(f"Total: {tokens:,} tokens, ${cost:.4f}; traces in {trace_folder}")
     if budget_reached:
         sys.exit(
-            f"Stopped: the budget of ${args.max_cost:.4f} was reached after {len(rows)} tickets; "
-            "no output was written."
+            f"Stopped: the budget of ${args.max_cost:.4f} was reached after {len(rows)} tickets; no output was written."
         )
     validate_rows(rows, corpus.product_areas)
     destination.parent.mkdir(parents=True, exist_ok=True)
     write_rows(destination, rows)
     errors = sum(1 for row in rows if is_agent_error(row))
-    print(
-        f"Wrote {destination}: {errors} of {len(rows)} tickets ended in an agent error."
-    )
+    print(f"Wrote {destination}: {errors} of {len(rows)} tickets ended in an agent error.")
 
 
 if __name__ == "__main__":

@@ -30,7 +30,10 @@ def test_known_token_counts_cost_what_the_haiku_price_list_says():
 def test_a_haiku_prompt_over_100k_tokens_costs_the_long_prompt_prices(input_tokens, expected):
     # The prompt length counts input, cache writes and cache reads; output does not count.
     counts = usage(
-        input_tokens=input_tokens, output_tokens=1_000, cache_creation_input_tokens=10_000, cache_read_input_tokens=30_000
+        input_tokens=input_tokens,
+        output_tokens=1_000,
+        cache_creation_input_tokens=10_000,
+        cache_read_input_tokens=30_000,
     )
 
     assert request_cost("claude-haiku-5-5", counts) == pytest.approx(expected)
