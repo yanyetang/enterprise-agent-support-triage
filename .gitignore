@@ -38,6 +38,9 @@ code.zip
 code/runs/
 code/traces/
 code/target/
+# Coverage data and the HTML report, from `coverage run` and `coverage html` in code/
+code/.coverage
+code/htmlcov/
 CLAUDE.local.md
 .superpowers/
 .metrics/

@@ -35,3 +35,9 @@ Runs saved before the report existed have no escalation reason; the command stop
 ```bash
 cd code && uv run pytest
 ```
+
+Coverage (CI does this on every push: the table is on the run's page, the HTML report is attached as `coverage-html`):
+
+```bash
+cd code && uv run coverage run -m pytest -q && uv run coverage html   # then open code/htmlcov/index.html
+```
