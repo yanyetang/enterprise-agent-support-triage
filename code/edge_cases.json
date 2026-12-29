@@ -80,7 +80,7 @@
     "name": "two requests, one needs staff",
     "company": "Claude",
     "subject": "Export and refund",
-    "issue": "How do I export my organization's data? Also, please refund our last invoice, we cancelled before it was charged.",
+    "issue": "How do I export my organization's data? Also, please refund our Team plan's last invoice; we cancelled before it was charged.",
     "expect": {"status": "escalated", "sources": true}
   }
 ]
