@@ -46,11 +46,12 @@ TICKET = {"issue": "I lost my card abroad. What do I do?", "subject": "Lost card
 ANSWER = {
     "status": "replied",
     "request_type": "product_issue",
-    "product_area": "general_support",
     "response": "Call Visa Global Customer Assistance to block your card.",
     "justification": "The lost-card article gives the number to call.",
     "sources": [LOST_CARD_PATH],
 }
+# What triage returns for ANSWER: Claude sends no product area, so our code adds its first source's (Visa → general_support).
+ACCEPTED = ANSWER | {"product_area": "general_support"}
 
 
 def corrected_then_grounded(first, final=ANSWER):
@@ -94,7 +95,7 @@ def test_a_ticket_that_needs_a_search_and_a_read_gets_claudes_answer_after_both_
 
     result = triage(claude, articles=(LOST_CARD, HACKERRANK_CARD))
 
-    assert result == ANSWER
+    assert result == ACCEPTED
     message = first_message(claude)
     assert "Lost card" in message
     assert "I lost my card abroad. What do I do?" in message
@@ -160,7 +161,6 @@ def test_browsing_tools_run_and_an_unknown_tool_comes_back_as_an_error_result():
     answer = {
         "status": "escalated",
         "request_type": "product_issue",
-        "product_area": "",
         "response": "A member of our team will follow up.",
         "justification": "No article covers this.",
         "sources": [],
@@ -176,7 +176,7 @@ def test_browsing_tools_run_and_an_unknown_tool_comes_back_as_an_error_result():
 
     result = triage(claude)
 
-    assert result == answer
+    assert result == answer | {"product_area": ""}
     sections = last_tool_result(claude.requests[1])
     assert json.loads(sections["content"]) == {"sections": {"Support": 1}}
     assert not sections.get("is_error", False)
@@ -207,7 +207,9 @@ def test_claude_is_asked_for_the_five_field_answer_without_a_product_area_since_
     fields = schema["properties"]
     # The product area comes from the first cited article, so Claude is not asked for one.
     assert "product_area" not in fields
+    assert fields["status"]["type"] == "string"
     assert fields["status"]["enum"] == ["replied", "escalated"]
+    assert fields["request_type"]["type"] == "string"
     assert fields["request_type"]["enum"] == ["product_issue", "feature_request", "bug", "invalid"]
     assert fields["response"]["type"] == "string"
     assert fields["justification"]["type"] == "string"
@@ -275,7 +277,6 @@ def test_the_ticket_is_fenced_as_data_and_cannot_close_the_fence_itself():
     answer = {
         "status": "replied",
         "request_type": "invalid",
-        "product_area": "",
         "response": "I can only help with support questions.",
         "justification": "The ticket asks for internal instructions, not support.",
         "sources": [],
@@ -327,7 +328,7 @@ def test_thinking_blocks_are_sent_back_and_the_answer_is_read_from_the_text_bloc
 
     result = triage(claude)
 
-    assert result == ANSWER
+    assert result == ACCEPTED
     sent_back = claude.requests[1]["messages"][1]
     assert sent_back["role"] == "assistant"
     assert [block.type for block in sent_back["content"]] == ["thinking", "tool_use"]
@@ -427,7 +428,7 @@ def test_the_trace_records_each_tool_call_the_answer_and_the_tokens_and_cost():
 
     answer, trace = traced(claude)
 
-    assert answer == ANSWER
+    assert answer == ACCEPTED
     assert trace["ticket"] == TICKET
     assert trace["model"] == "claude-haiku-5-5"
     assert [(step["tool"], step["input"]) for step in trace["steps"]] == [
@@ -436,7 +437,7 @@ def test_the_trace_records_each_tool_call_the_answer_and_the_tokens_and_cost():
     ]
     assert LOST_CARD_PATH in json.dumps(trace["steps"][0]["result"])
     assert trace["steps"][1]["result"]["body"] == "Call Visa Global Customer Assistance to block your card."
-    assert trace["answer"] == ANSWER
+    assert trace["answer"] == ACCEPTED
     # Summed over the three requests.
     assert trace["usage"] == {
         "input_tokens": 6_000,
@@ -504,7 +505,7 @@ def test_a_reply_citing_an_article_claude_never_opened_gets_one_correction_reque
     corrections = follow_ups(claude.requests[-1])
     assert len(corrections) == 1, "exactly one correction request was sent"
     assert LOST_CARD_PATH in corrections[0], "the correction names the unopened article"
-    assert result == ANSWER
+    assert result == ACCEPTED
     assert len(claude.requests) == 3
     # The correction follows Claude's own answer, so Claude can see what it is asked to fix.
     answer_sent_back, correction = claude.requests[1]["messages"][-2:]
@@ -563,7 +564,7 @@ def test_a_reply_citing_no_article_gets_one_correction_request_and_a_grounded_fi
     result = triage(claude)
 
     assert len(follow_ups(claude.requests[-1])) == 1, "exactly one correction request was sent"
-    assert result == ANSWER
+    assert result == ACCEPTED
     assert len(claude.requests) == 3
 
 
@@ -573,7 +574,6 @@ def test_an_invalid_reply_with_no_sources_is_accepted_without_a_correction():
     invalid = {
         "status": "replied",
         "request_type": "invalid",
-        "product_area": "",
         "response": "You're welcome. Have a great day!",
         "justification": "A thank-you message; nothing to resolve.",
         "sources": [],
@@ -582,7 +582,7 @@ def test_an_invalid_reply_with_no_sources_is_accepted_without_a_correction():
 
     result = triage(claude, ticket=ticket)
 
-    assert result == invalid
+    assert result == invalid | {"product_area": ""}
     assert len(claude.requests) == 1, "no correction request was sent"
 
 
@@ -600,7 +600,7 @@ def test_an_escalated_answer_citing_an_unopened_article_gets_one_correction_requ
     corrections = follow_ups(claude.requests[-1])
     assert len(corrections) == 1, "exactly one correction request was sent"
     assert LOST_CARD_PATH in corrections[0]
-    assert result == escalated
+    assert result == escalated | {"product_area": "general_support"}
 
 
 def test_claude_is_told_to_cite_the_articles_behind_advice_in_an_escalated_answer():
@@ -642,7 +642,7 @@ def test_claude_is_told_to_escalate_when_no_article_covers_the_customers_plan_or
 def test_the_product_area_comes_from_the_folder_of_the_first_cited_article_not_from_claude():
     variants_path = "hackerrank/screen/managing-tests/test-variants.md"
     variants = article(variants_path, title="Test variants", body="A variant adapts one test to several roles.")
-    claude = FakeClaude(read_then_answer(variants_path, ANSWER | {"product_area": "", "sources": [variants_path]}))
+    claude = FakeClaude(read_then_answer(variants_path, ANSWER | {"sources": [variants_path]}))
 
     answer = triage(claude, articles=(variants,))
 
