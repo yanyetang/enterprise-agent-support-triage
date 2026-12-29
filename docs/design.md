@@ -101,6 +101,8 @@ After the answer, Python checks that every path in `sources` was opened with `re
 
 **Decision:** both are fields of the structured answer, so Claude chooses them in the same call that writes the response. `product_area` is restricted to a list of names generated from the corpus.
 
+**Revised in #35:** for every answer the agent accepts, our code replaces Claude's `product_area` with the area of the first article in its sources, or `""` when it cites none. On the first sample runs Claude's area matched the human label on 5 or 6 of 10 and changed from run to run, while the first cited article's area matched 5 to 7 and never changes for the same sources (`docs/first-run.md`, finding 2). The trade-off: when the human label comes from outside the cited folders (a `privacy` label on a ticket answered from a conversation-management article), the rule cannot follow it. Answers our code writes itself (tool-call limit, not grounded, agent errors) keep their own area. Claude is still asked for an area; removing that is a follow-up.
+
 **`product_area`:** the sample labels are corpus folder names in snake_case: `screen` (`hackerrank/screen/`), `community` (`hackerrank/hackerrank_community/`), `privacy` (`claude/privacy-and-legal/`), `conversation_management` (`claude/claude/conversation-management/`), `travel_support` and `general_support` (Visa). Two are blank (an outage ticket and a thank-you), and one is noisy (an off-topic question labelled `conversation_management`).
 
 - The allowed names are generated at startup from the folders: the top-level folders for HackerRank and Claude, in snake_case, with `claude/claude` expanded into its subfolders. The release notes sit directly in `claude/claude` and get no area of their own.

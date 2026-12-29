@@ -76,8 +76,9 @@ def project(tmp_path, tickets, sample_tickets=()):
 
 def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path, capsys):
     root = project(tmp_path, TICKETS)
-    blank_area = answer(3) | {"product_area": ""}  # "" is allowed: no area applies
-    claude = answering([answer(1), answer(2), blank_area])
+    # An invalid answer cites no article, so no area applies: "" is allowed.
+    no_area = answer(3) | {"request_type": "invalid", "product_area": "", "sources": []}
+    claude = answering([answer(1), answer(2), no_area])
 
     main.main([], client=claude, root=root)
 
@@ -105,7 +106,7 @@ def test_full_run_writes_one_row_per_ticket_in_input_order(tmp_path, capsys):
             "product_issue",
             "Justification 2.",
         ],
-        ["Can Claude read PDFs?", "", "Claude", "Response 3.", "", "replied", "product_issue", "Justification 3."],
+        ["Can Claude read PDFs?", "", "Claude", "Response 3.", "", "replied", "invalid", "Justification 3."],
     ]
     assert "0 of 3 tickets ended in an agent error" in capsys.readouterr().out
 
@@ -175,7 +176,6 @@ def test_sample_run_writes_only_the_sample_file(tmp_path):
         ("justification", "   "),
         ("status", "Replied"),
         ("request_type", "question"),
-        ("product_area", "made_up_area"),
     ],
 )
 def test_an_invalid_row_stops_the_run_and_writes_nothing(tmp_path, field, value):
@@ -191,6 +191,17 @@ def test_an_invalid_row_stops_the_run_and_writes_nothing(tmp_path, field, value)
     assert field in str(stopped.value), "the message should name the bad field"
     assert "row 2" in str(stopped.value), "the message should name the bad row, counting from 1"
     assert output.read_text() == "previous full run\n"
+
+
+def test_a_row_whose_product_area_is_not_a_corpus_area_is_invalid():
+    # The agent now takes the area from a cited article, so a run cannot produce this row; the check stays as a guard.
+    row = {"response": "R.", "justification": "J.", "status": "replied", "request_type": "product_issue"}
+
+    with pytest.raises(SystemExit) as stopped:
+        main.validate_rows([row | {"product_area": "made_up_area"}], ["general_support", ""])
+
+    assert "product_area" in str(stopped.value)
+    assert "row 1" in str(stopped.value)
 
 
 def test_without_an_api_key_the_run_stops_before_any_ticket(tmp_path, monkeypatch):
