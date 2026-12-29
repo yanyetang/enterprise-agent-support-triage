@@ -1,6 +1,7 @@
 import pytest
 
-from report import report
+from main import write_trace
+from report import main, report
 
 
 def search_step(query, paths=("visa/support/lost-card.md",), scores=None):
@@ -123,3 +124,18 @@ def test_a_ticket_that_searched_more_than_once_lists_its_queries_in_order_after_
     # Last line: after the ticket lines and after the flags (this ticket has two).
     assert lines[-1] == 'Ticket 1 reworded: "lost card" -> "stolen card" -> "card stolen abroad"', lines
     assert not any(line.startswith("Ticket 2 reworded") for line in lines), "one search is not a rewording"
+
+
+def test_the_command_prints_the_report_for_a_trace_folder_in_ticket_order(tmp_path, capsys):
+    # Saved by the agent's own writer, ticket 2 first, so the order comes from the file names.
+    # Ticket 2's text sorts first ("escalated" < "replied"), so sorting by content would swap them.
+    write_trace(tmp_path, 2, make_trace(status="escalated", reason="tool_call_limit"))
+    write_trace(tmp_path, 1, make_trace())
+
+    main(tmp_path)
+
+    assert capsys.readouterr().out.splitlines() == [
+        "Ticket 1: replied; tool calls 0, retries 0, tokens 0, cost $0.0000",
+        "Ticket 2: escalated (tool-call limit); tool calls 0, retries 0, tokens 0, cost $0.0000",
+        "Ticket 2: hit the tool-call limit",
+    ]

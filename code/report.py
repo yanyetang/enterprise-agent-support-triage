@@ -1,6 +1,10 @@
 """The run report: where the agent struggled, read from a run's saved traces alone (no API calls)."""
 
+import json
+from pathlib import Path
+
 from agent.search import tokenize
+from main import ROOT
 
 # Why a ticket was escalated, as the agent loop records it in the trace, in readable words.
 REASONS = {
@@ -49,3 +53,10 @@ def report(traces: list[dict]) -> str:
         if len(queries) > 1:
             reworded.append(f"Ticket {n} reworded: " + " -> ".join(f'"{query}"' for query in queries))
     return "\n".join(lines + flags + reworded)
+
+
+def main(folder: Path | None = None, root: Path = ROOT) -> None:
+    """Print the report for a run's trace folder; the newest folder under code/traces when none is given."""
+    paths = sorted(folder.glob("ticket-*.json"))
+    traces = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+    print(report(traces))
