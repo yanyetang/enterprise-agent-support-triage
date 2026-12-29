@@ -83,8 +83,10 @@ class SearchIndex:
                 score += idf * (tf * (K1 + 1)) / (tf + K1 * (1 - B + B * length / self._avg_length))
         return score
 
-    def search(self, query: str, company: str | None = None, limit: int = 5) -> list[SearchResult]:
-        """The best-matching articles for query, best first; only articles that match."""
+    def search_with_scores(
+        self, query: str, company: str | None = None, limit: int = 5
+    ) -> list[tuple[float, SearchResult]]:
+        """The same results as search, each paired with its BM25 score, best first."""
         query_stems = set(tokenize(query))
         ranked = []
         for article, counts, length in zip(self._articles, self._counts, self._lengths):
@@ -97,11 +99,18 @@ class SearchIndex:
         ranked.sort(key=lambda pair: pair[0], reverse=True)
 
         return [
-            SearchResult(
-                path=article.path,
-                title=article.title,
-                section=article.section,
-                snippet=_snippet(article, query_stems),
+            (
+                score,
+                SearchResult(
+                    path=article.path,
+                    title=article.title,
+                    section=article.section,
+                    snippet=_snippet(article, query_stems),
+                ),
             )
-            for _, article in ranked[:limit]
+            for score, article in ranked[:limit]
         ]
+
+    def search(self, query: str, company: str | None = None, limit: int = 5) -> list[SearchResult]:
+        """The best-matching articles for query, best first; only articles that match."""
+        return [result for _, result in self.search_with_scores(query, company, limit)]

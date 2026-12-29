@@ -1,0 +1,85 @@
+"""The run report: where the agent struggled, read from a run's saved traces alone (no API calls)."""
+
+import json
+import sys
+from pathlib import Path
+
+from agent.search import tokenize
+from main import ROOT
+
+# Why a ticket was escalated, as the agent loop records it in the trace, in readable words.
+REASONS = {
+    "tool_call_limit": "tool-call limit",
+    "not_grounded": "not grounded",
+    "agent_error": "agent error",
+    "policy": "policy",
+}
+
+# A search is weak when its top score per query word is below this.
+# Chosen from the first three runs' 31 queries: the five weakest were never used; the first used one was 1.73.
+# Revisit after a larger run.
+WEAK_SCORE_PER_WORD = 1.6
+
+
+def _flags(n: int, trace: dict, retries: int) -> list[str]:
+    """Ticket n's flags: the tool-call limit, a grounding retry, a single source, then each empty or weak search."""
+    flags = []
+    if trace["reason"] == "tool_call_limit":
+        flags.append(f"Ticket {n}: hit the tool-call limit")
+    if retries:
+        flags.append(f"Ticket {n}: needed a grounding retry")
+    answer = trace["answer"]
+    if answer["status"] == "replied" and len(answer["sources"]) == 1:
+        flags.append(f"Ticket {n}: replied on a single source")
+    for step in trace["steps"]:
+        if step.get("tool") != "search_corpus":
+            continue
+        query = step["input"]["query"]
+        if not step["result"]["results"]:
+            flags.append(f'Ticket {n}: search "{query}" found nothing')
+            continue
+        per_word = step["scores"][0] / len(set(tokenize(query)))
+        if per_word < WEAK_SCORE_PER_WORD:
+            flags.append(f'Ticket {n}: search "{query}" was weak ({per_word:.1f} per word)')
+    return flags
+
+
+def report(traces: list[dict]) -> str:
+    """The report for one run's traces, in ticket order: a line per ticket, the flags, then the reworded queries."""
+    lines, flags, reworded = [], [], []
+    for n, trace in enumerate(traces, start=1):
+        tool_calls = sum(1 for step in trace["steps"] if "tool" in step)
+        retries = sum(1 for step in trace["steps"] if "correction" in step)
+        tokens = sum(trace["usage"].values())
+        line = f"Ticket {n}: {trace['answer']['status']}"
+        if trace["reason"]:
+            line += f" ({REASONS[trace['reason']]})"
+        line += f"; tool calls {tool_calls}, retries {retries}, tokens {tokens:,}, cost ${trace['cost']:.4f}"
+        lines.append(line)
+        flags.extend(_flags(n, trace, retries))
+        queries = [step["input"]["query"] for step in trace["steps"] if step.get("tool") == "search_corpus"]
+        if len(queries) > 1:
+            reworded.append(f"Ticket {n} reworded: " + " -> ".join(f'"{query}"' for query in queries))
+    return "\n".join(lines + flags + reworded)
+
+
+def main(folder: Path | None = None, root: Path = ROOT) -> None:
+    """Print the report for a run's trace folder; the newest folder under code/traces when none is given."""
+    if folder is None:
+        # Run folders are named by start time (2026-12-28T22-06-09), so the greatest name is the newest run.
+        folder = max((root / "code" / "traces").iterdir())
+    paths = sorted(folder.glob("ticket-*.json"))
+    if not paths:
+        sys.exit(f"{folder} has no ticket traces; the run stopped before its first ticket")
+    traces = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+    # One run is saved by one version of the agent: if ticket 1 has a reason, so does every ticket.
+    if "reason" not in traces[0]:
+        sys.exit(
+            f'{folder} was saved before the report existed (no "reason" in {paths[0].name}); '
+            "run the agent again to get a report"
+        )
+    print(report(traces))
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]) if len(sys.argv) > 1 else None)

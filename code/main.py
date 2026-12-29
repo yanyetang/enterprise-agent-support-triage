@@ -111,8 +111,12 @@ def make_client(root: Path) -> anthropic.Anthropic:
 
 def new_trace_folder(root: Path) -> Path:
     """A folder for this run's traces, named by its start time, under code/traces (which git ignores)."""
-    folder = root / "code" / "traces" / datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
-    folder.mkdir(parents=True, exist_ok=True)
+    base = root / "code" / "traces" / datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
+    # A run started in the same second as an earlier one gets -2, -3, ... instead of overwriting its traces.
+    folder, n = base, 2
+    while folder.exists():
+        folder, n = base.with_name(f"{base.name}-{n}"), n + 1
+    folder.mkdir(parents=True)
     return folder
 
 

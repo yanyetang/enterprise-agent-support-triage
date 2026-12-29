@@ -87,19 +87,20 @@ def _tool_definitions(companies: list[str]) -> list[dict]:
     ]
 
 
-def _run_tool(name: str, tool_input: dict, corpus: Corpus, index: SearchIndex) -> dict:
-    """Run one of the tools Claude can ask for, and return its result."""
+def _run_tool(name: str, tool_input: dict, corpus: Corpus, index: SearchIndex) -> tuple[dict, dict]:
+    """Run one of the tools Claude can ask for: its result for Claude, and extra fields for the trace only."""
     if name == "search_corpus":
-        found = index.search(tool_input["query"], tool_input.get("company"))
-        return {"results": [dataclasses.asdict(result) for result in found]}
+        scored = index.search_with_scores(tool_input["query"], tool_input.get("company"))
+        results = [dataclasses.asdict(result) for _score, result in scored]
+        return {"results": results}, {"scores": [score for score, _result in scored]}
     elif name == "read_article":
-        return corpus.read_article(tool_input["path"])
+        return corpus.read_article(tool_input["path"]), {}
     elif name == "list_sections":
-        return corpus.list_sections(tool_input["company"])
+        return corpus.list_sections(tool_input["company"]), {}
     elif name == "list_articles":
-        return corpus.list_articles(tool_input["company"], tool_input["section"])
+        return corpus.list_articles(tool_input["company"], tool_input["section"]), {}
     else:
-        return {"error": f"No tool named {name!r}."}
+        return {"error": f"No tool named {name!r}."}, {}
 
 
 def _tool_result(block, output: dict) -> dict:
@@ -201,9 +202,10 @@ def _add_usage(trace: dict, usage) -> None:
     trace["cost"] += request_cost(trace["model"], usage)
 
 
-def _finish(trace: dict, answer: dict) -> tuple[dict, dict]:
-    """The answer and the completed trace."""
+def _finish(trace: dict, answer: dict, reason: str) -> tuple[dict, dict]:
+    """The answer and the completed trace, with why the ticket ended ("" when nothing went wrong)."""
     trace["answer"] = answer
+    trace["reason"] = reason
     return answer, trace
 
 
@@ -227,7 +229,9 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
                 tools=tools,
             )
         except anthropic.APIError as error:
-            return _finish(trace, _agent_error(f"the Claude API failed ({type(error).__name__}: {error})."))
+            return _finish(
+                trace, _agent_error(f"the Claude API failed ({type(error).__name__}: {error})."), "agent_error"
+            )
         _add_usage(trace, reply.usage)
         if reply.stop_reason != "tool_use":
             answer = _final_answer(reply)
@@ -236,9 +240,15 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
                 correction_sent = True
                 _send_correction(trace, messages, reply, problem)
                 continue
+            reason = ""
             if problem:
                 answer = _escalated(f"Escalated: the answer was not grounded; {problem}.")
-            return _finish(trace, answer)
+                reason = "not_grounded"
+            elif is_agent_error(answer):
+                reason = "agent_error"
+            elif answer["status"] == "escalated":
+                reason = "policy"
+            return _finish(trace, answer, reason)
         tool_uses = [block for block in reply.content if block.type == "tool_use"]
         if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
             return _finish(
@@ -246,14 +256,15 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
                 _escalated(
                     f"Escalated: the tool-call limit ({MAX_TOOL_CALLS}) was reached before an answer was found."
                 ),
+                "tool_call_limit",
             )
         tool_calls += len(tool_uses)
         messages.append({"role": "assistant", "content": reply.content})
         results = []
         for block in tool_uses:
-            output = _run_tool(block.name, block.input, corpus, index)
+            output, extras = _run_tool(block.name, block.input, corpus, index)
             if block.name == "read_article" and "error" not in output:
                 opened.add(block.input["path"])
-            trace["steps"].append({"tool": block.name, "input": block.input, "result": output})
+            trace["steps"].append({"tool": block.name, "input": block.input, "result": output, **extras})
             results.append(_tool_result(block, output))
         messages.append({"role": "user", "content": results})

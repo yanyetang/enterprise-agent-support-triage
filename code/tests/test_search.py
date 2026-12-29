@@ -211,3 +211,32 @@ def test_a_second_mention_outweighs_a_few_extra_words():
     results = index.search("refund")
 
     assert paths(results) == ["visa/twice.md", "visa/once.md"]
+
+
+def test_scored_search_gives_each_matching_article_with_a_positive_score_best_first():
+    index = SearchIndex(
+        [
+            article("visa/travel.md", title="Travel", section="Abroad", body="If a refund is late, call your bank."),
+            article("visa/refunds.md", title="Refunds", section="Billing", body="A refund goes back to your card."),
+            article("visa/lost-card.md", title="Lost card", section="Support", body="Call us to block your card."),
+        ]
+    )
+
+    scored = index.search_with_scores("refund")
+
+    # The refunds article matches in its title too, so it ranks first; the lost-card article does not match.
+    assert [(result.path, result.title, result.section) for _score, result in scored] == [
+        ("visa/refunds.md", "Refunds", "Billing"),
+        ("visa/travel.md", "Travel", "Abroad"),
+    ]
+    scores = [score for score, _result in scored]
+    assert all(score > 0 for score in scores), scores
+    assert scores == sorted(scores, reverse=True), scores
+
+
+def test_a_search_returns_five_results_unless_given_another_limit():
+    index = SearchIndex([article(f"visa/refund-{n}.md", body="How a refund works.") for n in range(6)])
+
+    assert len(index.search_with_scores("refund")) == 5, "the agent's searches rely on this default"
+    assert len(index.search("refund")) == 5
+    assert len(index.search("refund", limit=2)) == 2

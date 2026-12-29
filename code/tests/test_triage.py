@@ -2,6 +2,8 @@ import csv
 import json
 import re
 
+import anthropic
+import httpx2
 import pytest
 
 from agent.corpus_tools import Corpus
@@ -59,6 +61,16 @@ def corrected_then_grounded(first, final=ANSWER):
     ]
 
 
+def nine_searches():
+    """Claude asks for one search after another, nine in all: one more than the tool-call limit allows."""
+    return FakeClaude(
+        [
+            reply(tool_call("search_corpus", {"query": f"lost card {n}", "company": "visa"}, f"call_{n}"))
+            for n in range(1, 10)
+        ]
+    )
+
+
 def traced(claude, articles=(LOST_CARD,), ticket=TICKET):
     """The answer and the trace for one ticket."""
     return triage_ticket(ticket, claude, Corpus(list(articles)), SearchIndex(list(articles)), model="claude-haiku-5-5")
@@ -97,12 +109,7 @@ def test_a_ticket_that_needs_a_search_and_a_read_gets_claudes_answer_after_both_
 
 
 def test_a_ticket_whose_agent_asks_for_a_ninth_tool_call_is_escalated_at_the_limit():
-    claude = FakeClaude(
-        [
-            reply(tool_call("search_corpus", {"query": f"lost card {n}", "company": "visa"}, f"call_{n}"))
-            for n in range(1, 10)
-        ]
-    )
+    claude = nine_searches()
 
     result = triage(claude)
 
@@ -111,6 +118,15 @@ def test_a_ticket_whose_agent_asks_for_a_ninth_tool_call_is_escalated_at_the_lim
     assert result["response"]
     assert len(claude.requests) == 9
     assert len(tool_results(claude.requests[-1])) == 8
+
+
+def test_a_ticket_stopped_at_the_tool_call_limit_records_that_reason_in_its_trace():
+    claude = nine_searches()
+
+    _answer, trace = traced(claude)
+
+    # .get, so a trace without the field fails on this check rather than with a KeyError.
+    assert trace.get("reason") == "tool_call_limit"
 
 
 def test_claude_is_given_the_four_tools_with_strict_schemas_and_lowercase_companies():
@@ -321,6 +337,35 @@ def test_an_answer_that_stops_before_end_turn_is_escalated_as_an_agent_error(sto
     assert result["sources"] == []
 
 
+# One script for each way a ticket can fail for a technical reason: the API is unreachable,
+# Claude refuses, or the answer stops before it is complete.
+_REQUEST = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+AGENT_ERRORS = {
+    "api_error": anthropic.APIConnectionError(message="Connection error.", request=_REQUEST),
+    "refusal": stopped("refusal"),
+    "max_tokens": stopped("max_tokens", text('{"status": "repl')),
+}
+
+
+@pytest.mark.parametrize("failure", AGENT_ERRORS.values(), ids=AGENT_ERRORS.keys())
+def test_a_ticket_that_failed_for_a_technical_reason_records_agent_error_in_its_trace(failure):
+    claude = FakeClaude([failure])
+
+    _answer, trace = traced(claude)
+
+    assert trace["reason"] == "agent_error"
+
+
+@pytest.mark.parametrize(("status", "reason"), [("escalated", "policy"), ("replied", "")])
+def test_a_grounded_answer_records_policy_only_when_claude_chose_to_escalate(status, reason):
+    # Claude read the article it cites, so the answer is grounded; escalating was its own decision.
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER | {"status": status}))
+
+    _answer, trace = traced(claude)
+
+    assert trace["reason"] == reason
+
+
 def test_an_error_that_is_not_from_the_api_is_not_hidden_as_an_agent_error():
     # A bug in our own code must stop the run loudly, not become a quiet escalated row.
     claude = FakeClaude([ValueError("a bug in our code")])
@@ -368,6 +413,25 @@ def test_the_trace_records_each_tool_call_the_answer_and_the_tokens_and_cost():
     }
     # Haiku 5.5: 6,000 × 0.10 + 400 × 0.50 + 500 × 0.125 + 1,000 × 0.01 = 872.5 per million
     assert trace["cost"] == pytest.approx(0.0008725)
+
+
+def test_a_search_step_saves_each_results_score_in_the_trace_but_claude_never_sees_them():
+    claude = FakeClaude(
+        [
+            reply(tool_call("search_corpus", {"query": "lost card"}, "call_1")),
+            *read_then_answer(LOST_CARD_PATH, ANSWER),
+        ]
+    )
+
+    _answer, trace = traced(claude, articles=(LOST_CARD, HACKERRANK_CARD))
+
+    search = trace["steps"][0]
+    assert len(search["result"]["results"]) == 2, "both lost-card articles match"
+    scores = search.get("scores")
+    assert scores is not None, "the search step has no scores"
+    assert len(scores) == 2, "one score per result"
+    sent_to_claude = last_tool_result(claude.requests[1])["content"]
+    assert "score" not in sent_to_claude, "Claude sees the results as before, without scores"
 
 
 def test_cache_counts_the_api_leaves_out_count_as_zero_tokens_and_cost():
@@ -447,6 +511,15 @@ def test_a_reply_still_ungrounded_after_the_correction_is_escalated_as_not_groun
     assert result["response"].strip(), "the customer still hears that a human will follow up"
     assert result["sources"] == []
     assert len(claude.requests) == 2, "only one correction request is sent"
+
+
+def test_a_reply_still_ungrounded_after_the_correction_records_not_grounded_in_its_trace():
+    # Claude cites the lost-card article without reading it, twice.
+    claude = FakeClaude([reply(text(json.dumps(ANSWER))), reply(text(json.dumps(ANSWER)))])
+
+    _answer, trace = traced(claude)
+
+    assert trace["reason"] == "not_grounded"
 
 
 def test_a_reply_citing_no_article_gets_one_correction_request_and_a_grounded_fix_is_accepted():
