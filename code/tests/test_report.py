@@ -10,13 +10,13 @@ def search_step(query, paths=("visa/support/lost-card.md",), scores=None):
     return {"tool": "search_corpus", "input": {"query": query}, "result": {"results": results}, "scores": scores}
 
 
-def make_trace(steps=(), status="replied", reason="", usage=None, cost=0.0):
+def make_trace(steps=(), status="replied", reason="", usage=None, cost=0.0, sources=()):
     """A saved trace with the fields the report reads; tokens and cost default to nothing spent."""
     return {
         "ticket": {"issue": "I lost my card.", "subject": "Lost card", "company": "Visa"},
         "model": "claude-haiku-5-5",
         "steps": list(steps),
-        "answer": {"status": status, "justification": "Justification.", "sources": []},
+        "answer": {"status": status, "justification": "Justification.", "sources": list(sources)},
         "reason": reason,
         "usage": usage or {"input_tokens": 0, "output_tokens": 0},
         "cost": cost,
@@ -87,3 +87,20 @@ def test_a_search_whose_top_score_is_under_1_6_per_query_word_is_flagged_as_weak
 
     assert 'Ticket 1: search "card declined" was weak (1.5 per word)' in lines, lines
     assert not any("lost lost card" in line for line in lines), "a search at 1.7 per word is not weak"
+
+
+def test_only_a_reply_that_rests_on_a_single_source_is_flagged():
+    one = ["visa/support/lost-card.md"]
+    two = ["visa/support/lost-card.md", "visa/support/travel.md"]
+    traces = [
+        make_trace(sources=one),
+        make_trace(sources=two),
+        make_trace(status="escalated", reason="policy", sources=one),
+    ]
+
+    lines = report(traces).splitlines()
+
+    assert "Ticket 1: replied on a single source" in lines, lines
+    assert not any(line.startswith(("Ticket 2: replied on", "Ticket 3: replied on")) for line in lines), (
+        "two sources, or an escalation, are not flagged"
+    )

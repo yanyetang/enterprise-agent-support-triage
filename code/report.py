@@ -32,6 +32,9 @@ def report(traces: list[dict]) -> str:
             flags.append(f"Ticket {n}: hit the tool-call limit")
         if retries:
             flags.append(f"Ticket {n}: needed a grounding retry")
+        answer = trace["answer"]
+        if answer["status"] == "replied" and len(answer["sources"]) == 1:
+            flags.append(f"Ticket {n}: replied on a single source")
         for step in trace["steps"]:
             if step.get("tool") != "search_corpus":
                 continue
