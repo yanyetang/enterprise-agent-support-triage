@@ -211,3 +211,20 @@ def test_a_second_mention_outweighs_a_few_extra_words():
     results = index.search("refund")
 
     assert paths(results) == ["visa/twice.md", "visa/once.md"]
+
+
+def test_scored_search_gives_the_same_results_as_search_each_with_a_positive_score_best_first():
+    index = SearchIndex(
+        [
+            article("visa/travel.md", body="Visa cards work abroad. If a refund is late, contact your bank."),
+            article("visa/refunds.md", body="How refunds work. A refund goes back to your card."),
+            article("visa/lost-card.md", body="Call us to block your card."),
+        ]
+    )
+
+    scored = index.search_with_scores("refund")
+
+    assert [result for _score, result in scored] == index.search("refund")
+    scores = [score for score, _result in scored]
+    assert all(score > 0 for score in scores), scores
+    assert scores == sorted(scores, reverse=True), scores
