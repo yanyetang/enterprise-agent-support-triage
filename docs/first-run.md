@@ -151,7 +151,40 @@ Product area did not improve: 5 or 6 of 10 on each run, as before. Tickets 4 and
 came back empty once while citing the right articles. The product-area line was not changed, so this stays with
 finding 2.
 
+### Model choice: Haiku 5.5 or Opus 5.5
+
+The same 10 sample tickets, with the prompt and code after #36:
+
+| | Haiku 5.5 | Opus 5.5 |
+|---|---|---|
+| Status matching the human answer | 10/10 | 10/10 |
+| Request type | 10/10 | 10/10 |
+| Product area | 6/10 | 7/10 |
+| Tool calls, all tickets | 31 | 23 |
+| Output tokens | 9,228 | 8,179 |
+| Cost | $0.0125 | $0.4491 |
+
+Opus is no more accurate here: its extra product-area point is ticket 9 citing the general Visa article first, a swing
+Haiku also shows between runs. It uses fewer tool calls, and writes longer, more structured answers (headings,
+numbered steps), which nothing here scores. At 36 times the cost for the same measured accuracy, **Haiku 5.5 stays
+the model.** Ten tickets is a small sample, so this is a choice for this data, not a general ranking.
+
+### Full run: the 29 tickets
+
+`support_tickets/output.csv` (`code/traces/2026-12-29T16-22-16`): **$0.0438 for 29 tickets**, 575,285 tokens, no
+agent errors. These tickets have no human answers, so the run is checked with the trace report.
+
+- 17 replied and 12 escalated; request types 21 product_issue, 7 bug, 1 invalid.
+- **Ticket 23 hit the tool-call limit** (how long Claude keeps data used for model improvement). It searched six
+  times and found the right wording only on the last query, so the answer is in the corpus but search did not reach it
+  in time.
+- Some escalations look like the right call (a score change, a refund, a payment on a specific order, "it's not
+  working, help"). Others are worth a second look: identity theft (16) and a merchant minimum spend (29) are Visa
+  questions the design expected the cardholder articles to answer.
+- Four searches were weak (tickets 12, 17, 24, 27), and 23 of 29 tickets reworded at least one search.
+
 ## Follow-ups
 
 - Over-escalation on answerable tickets (finding 1): #30, done; see above.
 - Prompt caching for the unchanged prefix (finding 3): #31, done; see above.
+- Full run: ticket 23's tool-call limit and the Visa escalations (16, 29) are not ticketed yet.
