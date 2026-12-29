@@ -1,5 +1,7 @@
 """The run report: where the agent struggled, read from a run's saved traces alone (no API calls)."""
 
+from agent.search import tokenize
+
 # Why a ticket was escalated, as the agent loop records it in the trace, in readable words.
 REASONS = {
     "tool_call_limit": "tool-call limit",
@@ -7,6 +9,11 @@ REASONS = {
     "agent_error": "agent error",
     "policy": "policy",
 }
+
+# A search is weak when its top score per query word is below this.
+# Chosen from the first three runs' 31 queries: the five weakest were never used; the first used one was 1.73.
+# Revisit after a larger run.
+WEAK_SCORE_PER_WORD = 1.6
 
 
 def report(traces: list[dict]) -> str:
@@ -26,6 +33,13 @@ def report(traces: list[dict]) -> str:
         if retries:
             flags.append(f"Ticket {n}: needed a grounding retry")
         for step in trace["steps"]:
-            if step.get("tool") == "search_corpus" and not step["result"]["results"]:
-                flags.append(f'Ticket {n}: search "{step["input"]["query"]}" found nothing')
+            if step.get("tool") != "search_corpus":
+                continue
+            query = step["input"]["query"]
+            if not step["result"]["results"]:
+                flags.append(f'Ticket {n}: search "{query}" found nothing')
+                continue
+            per_word = step["scores"][0] / len(set(tokenize(query)))
+            if per_word < WEAK_SCORE_PER_WORD:
+                flags.append(f'Ticket {n}: search "{query}" was weak ({per_word:.1f} per word)')
     return "\n".join(lines + flags)

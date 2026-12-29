@@ -75,3 +75,15 @@ def test_a_search_that_found_nothing_is_flagged_with_its_query():
 
     assert 'Ticket 1: search "kubernetes" found nothing' in lines, lines
     assert not any("lost card" in line for line in lines), "a search with results is not flagged"
+
+
+def test_a_search_whose_top_score_is_under_1_6_per_query_word_is_flagged_as_weak():
+    weak = search_step("card declined", scores=[3.0, 2.0])  # 2 words: 3.0 / 2 = 1.5 per word
+    # "lost" counts once, as the search counts it: 2 different words, 3.4 / 2 = 1.7 per word.
+    strong = search_step("lost lost card", scores=[3.4, 1.0])
+    trace = make_trace([weak, strong])
+
+    lines = report([trace]).splitlines()
+
+    assert 'Ticket 1: search "card declined" was weak (1.5 per word)' in lines, lines
+    assert not any("lost lost card" in line for line in lines), "a search at 1.7 per word is not weak"
