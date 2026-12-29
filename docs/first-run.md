@@ -101,7 +101,29 @@ Every ticket shows 0 cache reads and 0 cache writes. The design says the unchang
 definitions) uses prompt caching, but no request sets `cache_control`, so nothing is cached. Haiku 5.5 caches prompts
 from 512 tokens, and each request's prefix is longer than that. At Haiku prices this is cents; on Opus it matters more.
 
+### After caching (#31)
+
+With the instructions and tools cached once and each request cached for the next, the same sample run
+(`code/traces/2026-12-29T11-28-19`) cost **$0.0131, down 45% from $0.0236**:
+
+| Input tokens | Without caching | With caching |
+|---|---|---|
+| Normal input | 186,233 | 82 |
+| Cache writes (1.25× the input price) | 0 | 59,067 |
+| Cache reads (0.1× the input price) | 0 | 108,863 |
+| Output tokens | 10,010 | 9,252 |
+
+Every ticket read from the cache. The two tickets that made a single request (7 and 10) each read 2,137 tokens:
+the instructions and tools an earlier ticket wrote. Output tokens are now about two thirds of the cost, and caching
+does not change them.
+
+Caching does not change the answers. This run's status matched the sample on 9 of 10 tickets: ticket 5 replied this
+time, ticket 3 still escalated. The same prompt can decide differently from run to run, which is one more reason the
+fix for finding 1 (#30) is checked on more than one run.
+
+Projected for the 29 tickets on Haiku 5.5: about $0.04.
+
 ## Follow-ups
 
 - Over-escalation on answerable tickets (finding 1): #30.
-- Prompt caching for the unchanged prefix (finding 3): #31.
+- Prompt caching for the unchanged prefix (finding 3): #31, done; see above.
