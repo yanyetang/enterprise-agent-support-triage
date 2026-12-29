@@ -200,3 +200,30 @@ def test_a_run_folder_with_no_ticket_traces_stops_with_a_message(tmp_path, capsy
 
     assert str(stopped.value) == f"{tmp_path} has no ticket traces; the run stopped before its first ticket"
     assert capsys.readouterr().out == ""
+
+
+def test_searches_after_a_correction_and_after_an_empty_search_are_still_checked():
+    correction = {"correction": "the answer cites no article"}
+    weak = search_step("card declined", scores=[3.0])  # 3.0 / 2 words = 1.5 per word
+    trace = make_trace([correction, search_step("kubernetes", paths=()), weak])
+
+    lines = report([trace]).splitlines()
+
+    assert 'Ticket 1: search "kubernetes" found nothing' in lines, lines
+    assert 'Ticket 1: search "card declined" was weak (1.5 per word)' in lines, lines
+
+
+def test_a_search_at_exactly_1_6_per_query_word_is_not_weak():
+    trace = make_trace([search_step("card declined", scores=[3.2])])  # 3.2 / 2 words = 1.6
+
+    lines = report([trace]).splitlines()
+
+    assert not any("was weak" in line for line in lines), lines
+
+
+def test_a_ticket_with_exactly_two_searches_lists_them():
+    trace = make_trace([search_step("lost card"), search_step("stolen card")])
+
+    lines = report([trace]).splitlines()
+
+    assert 'Ticket 1 reworded: "lost card" -> "stolen card"' in lines, lines

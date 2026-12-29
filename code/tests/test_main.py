@@ -389,3 +389,4 @@ def test_runs_started_in_the_same_second_get_separate_trace_folders(tmp_path, mo
         "2026-12-28T22-06-09-3",
     ]
     assert all(folder.is_dir() for folder in folders)
+    assert all(folder.parent == tmp_path / "code" / "traces" for folder in folders)

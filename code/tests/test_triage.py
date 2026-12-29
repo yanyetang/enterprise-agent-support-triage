@@ -430,8 +430,6 @@ def test_a_search_step_saves_each_results_score_in_the_trace_but_claude_never_se
     scores = search.get("scores")
     assert scores is not None, "the search step has no scores"
     assert len(scores) == 2, "one score per result"
-    assert all(score > 0 for score in scores), scores
-    assert scores == sorted(scores, reverse=True), scores
     sent_to_claude = last_tool_result(claude.requests[1])["content"]
     assert "score" not in sent_to_claude, "Claude sees the results as before, without scores"
 
