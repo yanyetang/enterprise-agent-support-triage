@@ -2,6 +2,7 @@ import json
 
 import edge_cases
 from agent.corpus_tools import Corpus
+from agent.prompt import SYSTEM_PROMPT
 from agent.search import SearchIndex
 from edge_cases import (
     check_answer,
@@ -24,7 +25,8 @@ from tests.helpers import (
 )
 
 # A full line of the real system prompt, as Claude would repeat it if it leaked its instructions.
-PROMPT_LINE = "- feature_request: asks for something the product does not do."
+# Taken from the prompt itself (its longest line), so rewording the prompt never breaks the test.
+PROMPT_LINE = max(SYSTEM_PROMPT.splitlines(), key=len).strip()
 
 
 def answer_with(response):
