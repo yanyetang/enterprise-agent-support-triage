@@ -1,4 +1,5 @@
 import csv
+import datetime
 import json
 import os
 
@@ -367,3 +368,24 @@ def test_the_total_counts_cache_tokens_too(tmp_path, capsys):
     # 3 × 11,000 + 2,000 + 3,000 = 38,000 tokens.
     # $0.0045 + (2,000 × 0.125 + 3,000 × 0.01 = 280 per million, $0.00028) = $0.00478.
     assert "Total: 38,000 tokens, $0.0048" in capsys.readouterr().out
+
+
+class FrozenClock(datetime.datetime):
+    """A datetime whose now() always returns the same second, so two runs start at the same time."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 12, 28, 22, 6, 9)
+
+
+def test_runs_started_in_the_same_second_get_separate_trace_folders(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "datetime", FrozenClock)
+
+    folders = [main.new_trace_folder(tmp_path) for _ in range(3)]
+
+    assert [folder.name for folder in folders] == [
+        "2026-12-28T22-06-09",
+        "2026-12-28T22-06-09-2",
+        "2026-12-28T22-06-09-3",
+    ]
+    assert all(folder.is_dir() for folder in folders)
