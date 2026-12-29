@@ -35,6 +35,5 @@ Request types:
 - feature_request: asks for something the product does not do.
 - invalid: out of scope, harmful, unrelated or chit-chat.
 
-product_area: the area of the articles you relied on, or "" if none applies.
 justification: one or two sentences for the support team on why.
 """

@@ -217,7 +217,7 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
     trace = _new_trace(ticket, model)
     messages: list[dict] = [{"role": "user", "content": _ticket_message(ticket)}]
     tools = _tool_definitions(corpus.companies)
-    output_config = {"format": {"type": "json_schema", "schema": answer_schema(corpus.product_areas)}}
+    output_config = {"format": {"type": "json_schema", "schema": answer_schema()}}
     system = [{"type": "text", "text": SYSTEM_PROMPT, "cache_control": CACHE_CONTROL}]
     tool_calls = 0
     opened: set[str] = set()

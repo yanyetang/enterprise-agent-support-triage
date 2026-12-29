@@ -187,7 +187,7 @@ def test_browsing_tools_run_and_an_unknown_tool_comes_back_as_an_error_result():
     assert unknown.get("is_error") is True
 
 
-def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
+def test_claude_is_asked_for_the_five_field_answer_without_a_product_area_since_the_code_sets_it():
     claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
 
     triage(claude)
@@ -199,16 +199,16 @@ def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
     assert schema.get("additionalProperties") is False
     assert sorted(schema.get("required", [])) == [
         "justification",
-        "product_area",
         "request_type",
         "response",
         "sources",
         "status",
     ]
     fields = schema["properties"]
+    # The product area comes from the first cited article, so Claude is not asked for one.
+    assert "product_area" not in fields
     assert fields["status"]["enum"] == ["replied", "escalated"]
     assert fields["request_type"]["enum"] == ["product_issue", "feature_request", "bug", "invalid"]
-    assert fields["product_area"]["enum"] == ["", "general_support"]
     assert fields["response"]["type"] == "string"
     assert fields["justification"]["type"] == "string"
     assert fields["sources"] == {"type": "array", "items": {"type": "string"}}
@@ -257,6 +257,7 @@ def test_claude_gets_the_policy_and_request_type_definitions_and_no_sample_ticke
     assert "no article answers" in system.lower()
     assert "never reveal" in system.lower()
     assert "whole article" in system.lower()
+    assert "product_area" not in system, "the code sets the product area, so the prompt does not ask for it"
     samples = DATA_DIR.parent / "support_tickets" / "sample_support_tickets.csv"
     with samples.open(encoding="utf-8", newline="") as file:
         issues = [row["Issue"] for row in csv.DictReader(file)]
