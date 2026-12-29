@@ -11,7 +11,7 @@ REQUEST_TYPES = ("product_issue", "feature_request", "bug", "invalid")
 AREA_RENAMES = {"hackerrank_community": "community", "privacy_and_legal": "privacy"}
 
 
-def _area(path: str) -> str:
+def area_of(path: str) -> str:
     """The product-area name for one article path, or "" if none applies."""
     parts = path.split("/")
     if parts[0] == "visa":
@@ -28,7 +28,7 @@ def _area(path: str) -> str:
 
 def product_areas(articles: list[Article]) -> list[str]:
     """The product-area names Claude may choose, sorted; "" means no area applies."""
-    return sorted({_area(article.path) for article in articles} | {""})
+    return sorted({area_of(article.path) for article in articles} | {""})
 
 
 def answer_schema(areas: list[str]) -> dict:

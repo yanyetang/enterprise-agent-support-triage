@@ -636,3 +636,14 @@ def test_claude_is_told_to_escalate_when_no_article_covers_the_customers_plan_or
     assert any("escalat" in sentence and "plan" in sentence and "product" in sentence for sentence in sentences), (
         "no sentence tells Claude to escalate when no article covers the customer's plan or product"
     )
+
+
+def test_the_product_area_comes_from_the_folder_of_the_first_cited_article_not_from_claude():
+    variants_path = "hackerrank/screen/managing-tests/test-variants.md"
+    variants = article(variants_path, title="Test variants", body="A variant adapts one test to several roles.")
+    claude = FakeClaude(read_then_answer(variants_path, ANSWER | {"product_area": "", "sources": [variants_path]}))
+
+    answer = triage(claude, articles=(variants,))
+
+    # The article sits in hackerrank/screen/, so the area is "screen", although Claude left it empty.
+    assert answer["product_area"] == "screen"

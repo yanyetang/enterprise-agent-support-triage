@@ -13,7 +13,7 @@ import anthropic
 from agent.corpus_tools import Corpus
 from agent.cost import USAGE_FIELDS, request_cost, token_counts
 from agent.prompt import SYSTEM_PROMPT
-from agent.schema import answer_schema
+from agent.schema import answer_schema, area_of
 from agent.search import SearchIndex
 
 MAX_TOKENS = 4000
@@ -251,8 +251,10 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
                 reason = "not_grounded"
             elif is_agent_error(answer):
                 reason = "agent_error"
-            elif answer["status"] == "escalated":
-                reason = "policy"
+            else:
+                answer["product_area"] = area_of(answer["sources"][0]) if answer["sources"] else ""
+                if answer["status"] == "escalated":
+                    reason = "policy"
             return _finish(trace, answer, reason)
         tool_uses = [block for block in reply.content if block.type == "tool_use"]
         if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
