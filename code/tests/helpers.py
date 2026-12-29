@@ -105,8 +105,11 @@ def first_message(claude):
 
 
 def system_prompt(claude):
-    """The system prompt sent with the first request; "" if none was sent."""
-    return first_request(claude).get("system", "")
+    """The system prompt's text sent with the first request, whether sent as a string or as text blocks; "" if none."""
+    system = first_request(claude).get("system", "")
+    if isinstance(system, str):
+        return system
+    return "".join(block["text"] for block in system)
 
 
 def tool_results(request):
