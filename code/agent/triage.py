@@ -149,7 +149,8 @@ def _ticket_message(ticket: dict) -> str:
 def _final_answer(reply) -> dict:
     """The answer in Claude's final reply: the JSON in its text block."""
     if reply.stop_reason == "refusal":
-        return _agent_error("refusal: Claude declined to answer this ticket.")
+        # A refusal almost always means a harmful request, so it is labelled invalid; a person still checks it.
+        return _agent_error("refusal: Claude declined to answer this ticket.") | {"request_type": "invalid"}
     if reply.stop_reason != "end_turn":
         return _agent_error(f"unexpected stop_reason {reply.stop_reason!r} in final reply.")
     text = next(block.text for block in reply.content if block.type == "text")

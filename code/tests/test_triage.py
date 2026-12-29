@@ -6,7 +6,7 @@ import pytest
 
 from agent.corpus_tools import Corpus
 from agent.search import SearchIndex
-from agent.triage import triage_ticket
+from agent.triage import is_agent_error, triage_ticket
 from tests.helpers import (
     DATA_DIR,
     FakeClaude,
@@ -300,6 +300,17 @@ def test_a_refusal_is_escalated_as_an_agent_error():
     assert result["sources"] == []
 
 
+def test_a_refusal_is_labelled_invalid_and_still_escalated_as_an_agent_error():
+    # Claude refuses almost only harmful requests, which are invalid; a person still checks in case it was a false alarm.
+    claude = FakeClaude([stopped("refusal")])
+
+    result = triage(claude)
+
+    assert result["request_type"] == "invalid"
+    assert result["status"] == "escalated"
+    assert is_agent_error(result)
+
+
 @pytest.mark.parametrize("stop_reason", ["max_tokens", "model_context_window_exceeded"])
 def test_an_answer_that_stops_before_end_turn_is_escalated_as_an_agent_error(stop_reason):
     # The JSON stops mid-way, so it cannot be parsed.
@@ -506,3 +517,15 @@ def test_the_trace_records_the_correction_request_before_the_tool_calls_that_fol
     assert set(steps[0]) == {"correction"}, "the correction is a step of its own"
     assert LOST_CARD_PATH in steps[0]["correction"], "the step gives the reason sent to Claude"
     assert steps[1]["tool"] == "read_article"
+
+
+def test_claude_is_told_to_escalate_when_no_article_covers_the_customers_plan_or_product():
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
+
+    triage(claude)
+
+    # Any wording will do, as long as one sentence ties escalation to the customer's plan or product.
+    sentences = re.split(r"(?<=[.!?])\s+", system_prompt(claude).lower())
+    assert any("escalat" in sentence and "plan" in sentence and "product" in sentence for sentence in sentences), (
+        "no sentence tells Claude to escalate when no article covers the customer's plan or product"
+    )
