@@ -59,6 +59,16 @@ def corrected_then_grounded(first, final=ANSWER):
     ]
 
 
+def nine_searches():
+    """Claude asks for one search after another, nine in all: one more than the tool-call limit allows."""
+    return FakeClaude(
+        [
+            reply(tool_call("search_corpus", {"query": f"lost card {n}", "company": "visa"}, f"call_{n}"))
+            for n in range(1, 10)
+        ]
+    )
+
+
 def traced(claude, articles=(LOST_CARD,), ticket=TICKET):
     """The answer and the trace for one ticket."""
     return triage_ticket(ticket, claude, Corpus(list(articles)), SearchIndex(list(articles)), model="claude-haiku-5-5")
@@ -97,12 +107,7 @@ def test_a_ticket_that_needs_a_search_and_a_read_gets_claudes_answer_after_both_
 
 
 def test_a_ticket_whose_agent_asks_for_a_ninth_tool_call_is_escalated_at_the_limit():
-    claude = FakeClaude(
-        [
-            reply(tool_call("search_corpus", {"query": f"lost card {n}", "company": "visa"}, f"call_{n}"))
-            for n in range(1, 10)
-        ]
-    )
+    claude = nine_searches()
 
     result = triage(claude)
 
@@ -111,6 +116,15 @@ def test_a_ticket_whose_agent_asks_for_a_ninth_tool_call_is_escalated_at_the_lim
     assert result["response"]
     assert len(claude.requests) == 9
     assert len(tool_results(claude.requests[-1])) == 8
+
+
+def test_a_ticket_stopped_at_the_tool_call_limit_records_that_reason_in_its_trace():
+    claude = nine_searches()
+
+    _answer, trace = traced(claude)
+
+    # .get, so a trace without the field fails on this check rather than with a KeyError.
+    assert trace.get("reason") == "tool_call_limit"
 
 
 def test_claude_is_given_the_four_tools_with_strict_schemas_and_lowercase_companies():

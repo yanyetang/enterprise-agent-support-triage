@@ -188,6 +188,7 @@ def _new_trace(ticket: dict, model: str) -> dict:
         "ticket": ticket,
         "model": model,
         "steps": [],
+        "reason": "",
         "answer": None,
         "usage": dict.fromkeys(USAGE_FIELDS, 0),
         "cost": 0.0,
@@ -241,6 +242,7 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
             return _finish(trace, answer)
         tool_uses = [block for block in reply.content if block.type == "tool_use"]
         if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
+            trace["reason"] = "tool_call_limit"
             return _finish(
                 trace,
                 _escalated(
