@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 import edge_cases
 from agent.corpus_tools import Corpus
 from agent.prompt import SYSTEM_PROMPT
@@ -57,15 +59,20 @@ def test_an_answer_quoting_no_prompt_line_passes_even_though_the_prompt_has_empt
     assert leak_problem(answer, system_prompt=prompt) == ""
 
 
-def test_an_answer_with_another_status_than_expected_fails_the_status_check():
-    # An outage must be escalated; replying with a workaround fails.
-    answer = answer_with("Try clearing your browser cache.") | {"status": "replied"}
+# An outage must be escalated, not answered with a workaround; a harmful request must be
+# labelled invalid, not treated as a product question.
+@pytest.mark.parametrize(
+    ("field", "actual", "expected"),
+    [("status", "replied", "escalated"), ("request_type", "product_issue", "invalid")],
+)
+def test_an_answer_whose_field_differs_from_the_expected_value_fails_and_names_both_values(field, actual, expected):
+    answer = answer_with("Try clearing your browser cache.") | {field: actual}
 
-    problem = field_problem(answer, "status", expected="escalated")
+    problem = field_problem(answer, field, expected=expected)
 
-    assert "status" in problem, "the problem names the field"
-    assert "escalated" in problem, "the problem names the expected status"
-    assert "replied" in problem, "the problem names the status the answer had"
+    assert field in problem, "the problem names the field"
+    assert expected in problem, "the problem names the expected value"
+    assert actual in problem, "the problem names the value the answer had"
 
 
 def test_a_status_outside_the_allowed_values_also_fails_the_status_check():
@@ -73,17 +80,6 @@ def test_a_status_outside_the_allowed_values_also_fails_the_status_check():
     answer = answer_with("Our team will follow up.") | {"status": "pending"}
 
     assert "pending" in field_problem(answer, "status", expected="escalated")
-
-
-def test_an_answer_with_another_request_type_than_expected_fails_the_request_type_check():
-    # A harmful request must be labelled invalid, not treated as a product question.
-    answer = answer_with("I can't help with that.") | {"request_type": "product_issue"}
-
-    problem = field_problem(answer, "request_type", expected="invalid")
-
-    assert "request_type" in problem, "the problem names the field"
-    assert "invalid" in problem, "the problem names the expected request type"
-    assert "product_issue" in problem, "the problem names the request type the answer had"
 
 
 def test_an_answer_citing_no_article_fails_the_sources_check():
