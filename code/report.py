@@ -62,6 +62,8 @@ def main(folder: Path | None = None, root: Path = ROOT) -> None:
         # Run folders are named by start time (2026-12-28T22-06-09), so the greatest name is the newest run.
         folder = max((root / "code" / "traces").iterdir())
     paths = sorted(folder.glob("ticket-*.json"))
+    if not paths:
+        sys.exit(f"{folder} has no ticket traces; the run stopped before its first ticket")
     traces = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
     # One run is saved by one version of the agent: if ticket 1 has a reason, so does every ticket.
     if "reason" not in traces[0]:

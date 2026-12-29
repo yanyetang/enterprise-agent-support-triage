@@ -191,3 +191,12 @@ def test_running_report_py_from_the_terminal_with_a_folder_prints_its_report(tmp
     assert done.stdout.splitlines() == [
         "Ticket 1: escalated (policy); tool calls 0, retries 0, tokens 0, cost $0.0000",
     ]
+
+
+def test_a_run_folder_with_no_ticket_traces_stops_with_a_message(tmp_path, capsys):
+    # main.py creates the run's folder before reading the tickets, so a run that stops early leaves it empty.
+    with pytest.raises(SystemExit) as stopped:
+        main(tmp_path)
+
+    assert str(stopped.value) == f"{tmp_path} has no ticket traces; the run stopped before its first ticket"
+    assert capsys.readouterr().out == ""
