@@ -17,6 +17,19 @@ uv run --project code python code/main.py --sample   # sample tickets
 uv run --project code python code/main.py            # all tickets -> support_tickets/output.csv
 ```
 
+## Report
+
+Where the agent struggled in a run, read from its saved traces (no API calls):
+
+```bash
+uv run --project code python code/report.py                              # newest run in code/traces/
+uv run --project code python code/report.py code/traces/<run-folder>     # a given run
+```
+
+One line per ticket (status, escalation reason, tool calls, retries, tokens, cost), then flags (tool-call limit,
+grounding retry, single-source reply, empty or weak search), then each ticket's reworded queries.
+Runs saved before the report existed have no escalation reason; the command stops and says to run the agent again.
+
 ## Test
 
 ```bash

@@ -31,7 +31,7 @@ line-length = 120
 
 [tool.mutmut]
 # Mutation testing for /to-review. The copy lives at the repo root so tests/helpers.py still finds ../data.
-source_paths = ["agent", "main.py", "edge_cases.py"]
+source_paths = ["agent", "main.py", "edge_cases.py", "report.py"]
 also_copy = ["edge_cases.json"]
 do_not_mutate = ["agent/prompt.py"]
 mutants_dir = "../.mutmut"
