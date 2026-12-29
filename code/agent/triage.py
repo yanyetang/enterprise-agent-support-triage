@@ -189,7 +189,6 @@ def _new_trace(ticket: dict, model: str) -> dict:
         "ticket": ticket,
         "model": model,
         "steps": [],
-        "reason": "",
         "answer": None,
         "usage": dict.fromkeys(USAGE_FIELDS, 0),
         "cost": 0.0,
@@ -203,7 +202,7 @@ def _add_usage(trace: dict, usage) -> None:
     trace["cost"] += request_cost(trace["model"], usage)
 
 
-def _finish(trace: dict, answer: dict, reason: str = "") -> tuple[dict, dict]:
+def _finish(trace: dict, answer: dict, reason: str) -> tuple[dict, dict]:
     """The answer and the completed trace, with why the ticket ended ("" when nothing went wrong)."""
     trace["answer"] = answer
     trace["reason"] = reason
