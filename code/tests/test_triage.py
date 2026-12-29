@@ -415,6 +415,27 @@ def test_the_trace_records_each_tool_call_the_answer_and_the_tokens_and_cost():
     assert trace["cost"] == pytest.approx(0.0008725)
 
 
+def test_a_search_step_saves_each_results_score_in_the_trace_but_claude_never_sees_them():
+    claude = FakeClaude(
+        [
+            reply(tool_call("search_corpus", {"query": "lost card"}, "call_1")),
+            *read_then_answer(LOST_CARD_PATH, ANSWER),
+        ]
+    )
+
+    _answer, trace = traced(claude, articles=(LOST_CARD, HACKERRANK_CARD))
+
+    search = trace["steps"][0]
+    assert len(search["result"]["results"]) == 2, "both lost-card articles match"
+    scores = search.get("scores")
+    assert scores is not None, "the search step has no scores"
+    assert len(scores) == 2, "one score per result"
+    assert all(score > 0 for score in scores), scores
+    assert scores == sorted(scores, reverse=True), scores
+    sent_to_claude = last_tool_result(claude.requests[1])["content"]
+    assert "score" not in sent_to_claude, "Claude sees the results as before, without scores"
+
+
 def test_cache_counts_the_api_leaves_out_count_as_zero_tokens_and_cost():
     # The SDK reports cache_creation_input_tokens and cache_read_input_tokens as None
     # when a request used no cache; a None must not crash the run or change the cost.
