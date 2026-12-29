@@ -12,6 +12,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "coverage>=7.18.1",
+    "mutmut>=3.10.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
@@ -27,3 +28,10 @@ testpaths = ["tests"]
 # The project's own code (agent, main, tests) lives here, so imports sort the same from any folder.
 src = ["."]
 line-length = 120
+
+[tool.mutmut]
+# Mutation testing for /to-review. The copy lives at the repo root so tests/helpers.py still finds ../data.
+source_paths = ["agent", "main.py", "edge_cases.py"]
+also_copy = ["edge_cases.json"]
+do_not_mutate = ["agent/prompt.py"]
+mutants_dir = "../.mutmut"
