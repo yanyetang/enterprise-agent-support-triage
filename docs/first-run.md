@@ -103,5 +103,5 @@ from 512 tokens, and each request's prefix is longer than that. At Haiku prices 
 
 ## Follow-ups
 
-- Over-escalation on answerable tickets (finding 1).
-- Prompt caching for the unchanged prefix (finding 3).
+- Over-escalation on answerable tickets (finding 1): #30.
+- Prompt caching for the unchanged prefix (finding 3): #31.
