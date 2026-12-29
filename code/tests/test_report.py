@@ -3,10 +3,11 @@ import pytest
 from report import report
 
 
-def search_step(query, paths=("visa/support/lost-card.md",)):
-    """A search_corpus call and its results, as the agent loop saves it in a trace."""
+def search_step(query, paths=("visa/support/lost-card.md",), scores=None):
+    """A search_corpus call, its results and their scores (best first), as the agent loop saves it in a trace."""
     results = [{"path": path, "title": "Title", "section": "Section", "snippet": "Snippet"} for path in paths]
-    return {"tool": "search_corpus", "input": {"query": query}, "result": {"results": results}}
+    scores = scores if scores is not None else [10.0] * len(paths)
+    return {"tool": "search_corpus", "input": {"query": query}, "result": {"results": results}, "scores": scores}
 
 
 def make_trace(steps=(), status="replied", reason="", usage=None, cost=0.0):
@@ -64,3 +65,13 @@ def test_an_agent_error_or_a_policy_escalation_is_reported_with_its_reason_in_wo
     lines = report([trace]).splitlines()
 
     assert any(line.startswith(f"Ticket 1: escalated ({words});") for line in lines), lines
+
+
+def test_a_search_that_found_nothing_is_flagged_with_its_query():
+    steps = [search_step("kubernetes", paths=()), search_step("lost card")]
+    trace = make_trace(steps)
+
+    lines = report([trace]).splitlines()
+
+    assert 'Ticket 1: search "kubernetes" found nothing' in lines, lines
+    assert not any("lost card" in line for line in lines), "a search with results is not flagged"

@@ -25,4 +25,7 @@ def report(traces: list[dict]) -> str:
             flags.append(f"Ticket {n}: hit the tool-call limit")
         if retries:
             flags.append(f"Ticket {n}: needed a grounding retry")
+        for step in trace["steps"]:
+            if step.get("tool") == "search_corpus" and not step["result"]["results"]:
+                flags.append(f'Ticket {n}: search "{step["input"]["query"]}" found nothing')
     return "\n".join(lines + flags)
