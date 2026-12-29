@@ -175,9 +175,10 @@ the model.** Ten tickets is a small sample, so this is a choice for this data, n
 agent errors. These tickets have no human answers, so the run is checked with the trace report.
 
 - 17 replied and 12 escalated; request types 21 product_issue, 7 bug, 1 invalid.
-- **Ticket 23 hit the tool-call limit** (how long Claude keeps data used for model improvement). It searched six
-  times and found the right wording only on the last query, so the answer is in the corpus but search did not reach it
-  in time.
+- **Ticket 23 hit the tool-call limit** (how long Claude keeps data used for model improvement). No article in the
+  corpus states that period, so escalating was the right outcome, but the agent spent all 8 tool calls (6 searches,
+  2 reads) before getting there. Its last query included "five years", a figure from the model's memory, not from an
+  article it read.
 - Some escalations look like the right call (a score change, a refund, a payment on a specific order, "it's not
   working, help"). Others are worth a second look: identity theft (16) and a merchant minimum spend (29) are Visa
   questions the design expected the cardholder articles to answer.

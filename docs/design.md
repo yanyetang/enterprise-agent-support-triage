@@ -144,7 +144,7 @@ After the answer, Python checks that every path in `sources` was opened with `re
 | Check | Where | Trigger | Result |
 | --- | --- | --- | --- |
 | Answer schema, allowed values | API (structured outputs) | always | cannot be violated |
-| `product_area` from the generated list | API (enum) | always | cannot be invented |
+| `product_area` from the first cited article (since #35) | Python, after the answer | always | the same sources give the same area |
 | Tool-call cap (8) | Python, loop | too many calls | escalate |
 | Grounding (`sources` were read) | Python, after the answer | ungrounded reply | one retry, then escalate |
 | Refusal, truncation, API error | Python, loop | failure | escalated `agent error` row |
