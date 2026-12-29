@@ -37,6 +37,7 @@ log.txt
 code.zip
 code/runs/
 code/traces/
+code/target/
 CLAUDE.local.md
 .superpowers/
 .metrics/
