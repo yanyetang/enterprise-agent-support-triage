@@ -213,6 +213,24 @@ def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
     assert fields["sources"] == {"type": "array", "items": {"type": "string"}}
 
 
+def test_every_request_asks_the_api_to_cache_the_conversation_so_far():
+    # Automatic caching: one top-level setting; the API moves the breakpoint to the end of each request,
+    # so each later request in a ticket reads the earlier ones from the cache.
+    claude = FakeClaude(
+        [
+            reply(tool_call("search_corpus", {"query": "lost card", "company": "visa"}, "call_1")),
+            reply(tool_call("read_article", {"path": LOST_CARD_PATH}, "call_2")),
+            reply(text(json.dumps(ANSWER))),
+        ]
+    )
+
+    triage(claude)
+
+    assert len(claude.requests) == 3
+    for request in claude.requests:
+        assert request.get("cache_control") == {"type": "ephemeral"}
+
+
 def test_claude_gets_the_policy_and_request_type_definitions_and_no_sample_ticket():
     claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
 

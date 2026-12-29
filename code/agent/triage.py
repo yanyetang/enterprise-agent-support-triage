@@ -17,6 +17,8 @@ from agent.schema import answer_schema
 from agent.search import SearchIndex
 
 MAX_TOKENS = 4000
+# Each request caches everything it sends, so the ticket's next request reads it at a tenth of the input price.
+CACHE_CONTROL = {"type": "ephemeral"}
 MAX_TOOL_CALLS = 8
 AGENT_ERROR = "agent error:"
 
@@ -227,6 +229,7 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
                 messages=messages,
                 max_tokens=MAX_TOKENS,
                 tools=tools,
+                cache_control=CACHE_CONTROL,
             )
         except anthropic.APIError as error:
             return _finish(
