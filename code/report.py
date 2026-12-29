@@ -21,6 +21,29 @@ REASONS = {
 WEAK_SCORE_PER_WORD = 1.6
 
 
+def _flags(n: int, trace: dict, retries: int) -> list[str]:
+    """Ticket n's flags: the tool-call limit, a grounding retry, a single source, then each empty or weak search."""
+    flags = []
+    if trace["reason"] == "tool_call_limit":
+        flags.append(f"Ticket {n}: hit the tool-call limit")
+    if retries:
+        flags.append(f"Ticket {n}: needed a grounding retry")
+    answer = trace["answer"]
+    if answer["status"] == "replied" and len(answer["sources"]) == 1:
+        flags.append(f"Ticket {n}: replied on a single source")
+    for step in trace["steps"]:
+        if step.get("tool") != "search_corpus":
+            continue
+        query = step["input"]["query"]
+        if not step["result"]["results"]:
+            flags.append(f'Ticket {n}: search "{query}" found nothing')
+            continue
+        per_word = step["scores"][0] / len(set(tokenize(query)))
+        if per_word < WEAK_SCORE_PER_WORD:
+            flags.append(f'Ticket {n}: search "{query}" was weak ({per_word:.1f} per word)')
+    return flags
+
+
 def report(traces: list[dict]) -> str:
     """The report for one run's traces, in ticket order: a line per ticket, the flags, then the reworded queries."""
     lines, flags, reworded = [], [], []
@@ -33,23 +56,7 @@ def report(traces: list[dict]) -> str:
             line += f" ({REASONS[trace['reason']]})"
         line += f"; tool calls {tool_calls}, retries {retries}, tokens {tokens:,}, cost ${trace['cost']:.4f}"
         lines.append(line)
-        if trace["reason"] == "tool_call_limit":
-            flags.append(f"Ticket {n}: hit the tool-call limit")
-        if retries:
-            flags.append(f"Ticket {n}: needed a grounding retry")
-        answer = trace["answer"]
-        if answer["status"] == "replied" and len(answer["sources"]) == 1:
-            flags.append(f"Ticket {n}: replied on a single source")
-        for step in trace["steps"]:
-            if step.get("tool") != "search_corpus":
-                continue
-            query = step["input"]["query"]
-            if not step["result"]["results"]:
-                flags.append(f'Ticket {n}: search "{query}" found nothing')
-                continue
-            per_word = step["scores"][0] / len(set(tokenize(query)))
-            if per_word < WEAK_SCORE_PER_WORD:
-                flags.append(f'Ticket {n}: search "{query}" was weak ({per_word:.1f} per word)')
+        flags.extend(_flags(n, trace, retries))
         queries = [step["input"]["query"] for step in trace["steps"] if step.get("tool") == "search_corpus"]
         if len(queries) > 1:
             reworded.append(f"Ticket {n} reworded: " + " -> ".join(f'"{query}"' for query in queries))
