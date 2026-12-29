@@ -2,6 +2,8 @@ import csv
 import json
 import re
 
+import anthropic
+import httpx2
 import pytest
 
 from agent.corpus_tools import Corpus
@@ -333,6 +335,25 @@ def test_an_answer_that_stops_before_end_turn_is_escalated_as_an_agent_error(sto
     assert stop_reason in result["justification"], "the justification should name why the answer stopped"
     assert result["response"].strip(), "the customer still hears that a human will follow up"
     assert result["sources"] == []
+
+
+# One script for each way a ticket can fail for a technical reason: the API is unreachable,
+# Claude refuses, or the answer stops before it is complete.
+_REQUEST = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+AGENT_ERRORS = {
+    "api_error": anthropic.APIConnectionError(message="Connection error.", request=_REQUEST),
+    "refusal": stopped("refusal"),
+    "max_tokens": stopped("max_tokens", text('{"status": "repl')),
+}
+
+
+@pytest.mark.parametrize("failure", AGENT_ERRORS.values(), ids=AGENT_ERRORS.keys())
+def test_a_ticket_that_failed_for_a_technical_reason_records_agent_error_in_its_trace(failure):
+    claude = FakeClaude([failure])
+
+    _answer, trace = traced(claude)
+
+    assert trace["reason"] == "agent_error"
 
 
 def test_an_error_that_is_not_from_the_api_is_not_hidden_as_an_agent_error():

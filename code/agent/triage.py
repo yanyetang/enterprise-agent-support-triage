@@ -229,7 +229,9 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
                 tools=tools,
             )
         except anthropic.APIError as error:
-            return _finish(trace, _agent_error(f"the Claude API failed ({type(error).__name__}: {error})."))
+            return _finish(
+                trace, _agent_error(f"the Claude API failed ({type(error).__name__}: {error})."), "agent_error"
+            )
         _add_usage(trace, reply.usage)
         if reply.stop_reason != "tool_use":
             answer = _final_answer(reply)
@@ -242,6 +244,8 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
             if problem:
                 answer = _escalated(f"Escalated: the answer was not grounded; {problem}.")
                 reason = "not_grounded"
+            elif is_agent_error(answer):
+                reason = "agent_error"
             return _finish(trace, answer, reason)
         tool_uses = [block for block in reply.content if block.type == "tool_use"]
         if tool_calls + len(tool_uses) > MAX_TOOL_CALLS:
