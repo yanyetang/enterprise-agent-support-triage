@@ -7,6 +7,7 @@ import httpx2
 import pytest
 
 from agent.corpus_tools import Corpus
+from agent.prompt import SYSTEM_PROMPT
 from agent.search import SearchIndex
 from agent.triage import is_agent_error, triage_ticket
 from tests.helpers import (
@@ -211,6 +212,37 @@ def test_claude_is_asked_for_the_six_field_answer_with_areas_from_the_corpus():
     assert fields["response"]["type"] == "string"
     assert fields["justification"]["type"] == "string"
     assert fields["sources"] == {"type": "array", "items": {"type": "string"}}
+
+
+def test_every_request_asks_the_api_to_cache_the_conversation_so_far():
+    # Automatic caching: one top-level setting; the API moves the breakpoint to the end of each request,
+    # so each later request in a ticket reads the earlier ones from the cache.
+    claude = FakeClaude(
+        [
+            reply(tool_call("search_corpus", {"query": "lost card", "company": "visa"}, "call_1")),
+            reply(tool_call("read_article", {"path": LOST_CARD_PATH}, "call_2")),
+            reply(text(json.dumps(ANSWER))),
+        ]
+    )
+
+    triage(claude)
+
+    assert len(claude.requests) == 3
+    for request in claude.requests:
+        assert request.get("cache_control") == {"type": "ephemeral"}
+
+
+def test_every_request_sends_the_instructions_as_one_block_marked_for_caching_so_tickets_share_them():
+    # A breakpoint at the end of the instructions: tools and instructions are the same for every ticket,
+    # so each ticket's first request reads them from the cache an earlier ticket wrote.
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER) + read_then_answer(LOST_CARD_PATH, ANSWER))
+
+    triage(claude)
+    triage(claude, ticket={"issue": "My card was stolen.", "subject": "Stolen card", "company": "Visa"})
+
+    assert len(claude.requests) == 4
+    for request in claude.requests:
+        assert request["system"] == [{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}]
 
 
 def test_claude_gets_the_policy_and_request_type_definitions_and_no_sample_ticket():

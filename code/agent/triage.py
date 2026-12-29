@@ -17,6 +17,9 @@ from agent.schema import answer_schema
 from agent.search import SearchIndex
 
 MAX_TOKENS = 4000
+# A five-minute cache, used twice in every request: the instructions and tools are cached once for every ticket,
+# and the whole request for the same ticket's next request. A cache read costs a tenth of the input price.
+CACHE_CONTROL = {"type": "ephemeral"}
 MAX_TOOL_CALLS = 8
 AGENT_ERROR = "agent error:"
 
@@ -215,6 +218,7 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
     messages: list[dict] = [{"role": "user", "content": _ticket_message(ticket)}]
     tools = _tool_definitions(corpus.companies)
     output_config = {"format": {"type": "json_schema", "schema": answer_schema(corpus.product_areas)}}
+    system = [{"type": "text", "text": SYSTEM_PROMPT, "cache_control": CACHE_CONTROL}]
     tool_calls = 0
     opened: set[str] = set()
     correction_sent = False
@@ -223,10 +227,11 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
             reply = client.messages.create(
                 output_config=output_config,
                 model=model,
-                system=SYSTEM_PROMPT,
+                system=system,
                 messages=messages,
                 max_tokens=MAX_TOKENS,
                 tools=tools,
+                cache_control=CACHE_CONTROL,
             )
         except anthropic.APIError as error:
             return _finish(
