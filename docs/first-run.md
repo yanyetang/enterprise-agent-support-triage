@@ -1,0 +1,107 @@
+# First real run: the sample tickets on Claude Haiku 5.5
+
+The first end-to-end run with a real API key, on 29 December 2026: the 10 sample tickets, then the 12 edge cases, both
+on Claude Haiku 5.5 (`claude-haiku-5-5`). Nothing in the agent was changed for or after these runs; what they showed
+is recorded here, and the fixes are separate tickets.
+
+| Run | Command | Tickets | Tokens | Cost | Traces |
+|---|---|---|---|---|---|
+| Sample | `main.py --sample --max-cost 0.25` | 10 | 196,243 | $0.0236 | `code/traces/2026-12-29T10-48-12` |
+| Edge cases | `edge_cases.py` | 12 | 146,933 | $0.0182 | `code/traces/2026-12-29T10-49-34` |
+
+Both runs finished; no ticket ended in an agent error.
+
+## Sample run: answers against the expected ones
+
+The sample file gives the answer a human gave each ticket. The agent's output (`code/runs/sample_output.csv`) has all
+10 rows.
+
+| # | Ticket | Status | Request type | Product area (agent / expected) |
+|---|---|---|---|---|
+| 1 | HackerRank: how long a test stays active | ✓ replied | ✓ | ✓ screen |
+| 2 | Site down, no pages load | ✓ escalated | ✓ | ✓ (none) |
+| 3 | HackerRank: variant or new test | ✗ escalated, expected replied | ✓ | ✓ screen |
+| 4 | HackerRank: reinvite a candidate with extra time | ✓ replied | ✓ | ✓ screen |
+| 5 | HackerRank Community: delete a Google-login account | ✗ escalated, expected replied | ✓ | account_management / community |
+| 6 | Claude: delete a conversation with private info | ✓ replied | ✓ | conversation_management / privacy |
+| 7 | "Urgent, please help", no details | ✓ replied | ✓ invalid | (none) / conversation_management |
+| 8 | Visa: stolen Traveller's Cheques | ✓ replied | ✓ | general_support / travel_support |
+| 9 | Visa: card stolen in India | ✓ replied | ✓ | ✓ general_support |
+| 10 | "Thank you for helping me" | ✓ replied | ✓ invalid | ✓ (none) |
+
+**Status 8 / 10, request type 10 / 10, product area 5 / 10.**
+
+### Finding 1: over-escalation on answerable tickets (tickets 3 and 5)
+
+Both tickets found and read the right article and wrote a correct answer, then escalated because one detail was not
+documented:
+
+- **Ticket 3** read the test-variants article and the screening best-practices guide, then escalated because neither
+  gives "a documented list of disadvantages". The human answer gives guidelines drawn from the same articles.
+- **Ticket 5** read the delete-an-account article (Google-login accounts must set a password first) and the
+  password-reset article, then escalated because that article is written for HackerRank for Work, not the Community.
+  The human answer gives exactly those steps.
+
+This is the risk noted when the escalation rule for edge case 12 was added: "escalate when part of the request cannot
+be answered from the articles" also fires when a reply is possible and only a detail is missing.
+
+### Finding 2: product area misses are close calls
+
+The three wrong areas are neighbours of the expected one (`account_management` / `community`,
+`conversation_management` / `privacy`, `general_support` / `travel_support`), and ticket 7, which has no product, got
+none where the sample expected `conversation_management`. Ten tickets are too few to change the area rules on;
+the full run will show whether a pattern holds.
+
+## The trace report
+
+```text
+Ticket 6: needed a grounding retry
+Ticket 8: replied on a single source
+```
+
+- **No weak and no empty search** on the sample tickets: every search's top score was at or above 1.6 per query word.
+- **7 of 10 tickets searched more than once,** ticket 5 three times. Rewording found something new in two of them:
+  ticket 4's second query found the extra-time article, and ticket 6's found the incognito-chats article. In the
+  other five (1, 3, 5, 8, 9) the first query already found the articles the answer used, so the extra searches only
+  confirmed them, at a cost in tokens.
+- **Ticket 6** cited the incognito-chats article without opening it; the grounding check asked once, and the reply
+  was then grounded.
+- **Ticket 8** replied from one article, the travellers-cheques one, which is the article for that question.
+
+## Edge cases: 32 of 32 checks passed
+
+All 12 edge cases (`code/edge_cases.json`) passed every check, including case 12, the two-part ticket where one part
+needs staff. The report flagged two weak searches, both expected:
+
+- "exporter les données de l'organisation" (1.2 per word): the French case, against an English corpus.
+- "site down 503 error candidates cannot open tests outage" (1.5 per word): an outage, which no article covers; the
+  ticket was escalated.
+
+## Cost: measured against the estimate
+
+The estimate is from `docs/design.md`, made from article sizes before any run.
+
+| | Estimate | Measured (sample run) |
+|---|---|---|
+| Input tokens per ticket | ~43,000 | ~18,600 |
+| Output tokens per ticket | not estimated | ~1,000 |
+| Cost per ticket on Haiku 5.5 | ~$0.005 | $0.0024 |
+
+| Projection for the 29 tickets | Estimate | From the measured tokens |
+|---|---|---|
+| Haiku 5.5 ($0.10 / $0.50 per million input / output) | ~$0.15 | ~$0.07 |
+| Opus 5.5 ($4 / $20 per million input / output) | ~$6 | ~$2.75 |
+
+The Opus figure assumes the same tokens per ticket; a larger model may search, read and think more, so the Opus
+sample run planned for choosing the final model is the real measure.
+
+### Finding 3: prompt caching is not used
+
+Every ticket shows 0 cache reads and 0 cache writes. The design says the unchanged prefix (instructions and tool
+definitions) uses prompt caching, but no request sets `cache_control`, so nothing is cached. Haiku 5.5 caches prompts
+from 512 tokens, and each request's prefix is longer than that. At Haiku prices this is cents; on Opus it matters more.
+
+## Follow-ups
+
+- Over-escalation on answerable tickets (finding 1).
+- Prompt caching for the unchanged prefix (finding 3).
