@@ -356,6 +356,16 @@ def test_a_ticket_that_failed_for_a_technical_reason_records_agent_error_in_its_
     assert trace["reason"] == "agent_error"
 
 
+@pytest.mark.parametrize(("status", "reason"), [("escalated", "policy"), ("replied", "")])
+def test_a_grounded_answer_records_policy_only_when_claude_chose_to_escalate(status, reason):
+    # Claude read the article it cites, so the answer is grounded; escalating was its own decision.
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER | {"status": status}))
+
+    _answer, trace = traced(claude)
+
+    assert trace["reason"] == reason
+
+
 def test_an_error_that_is_not_from_the_api_is_not_hidden_as_an_agent_error():
     # A bug in our own code must stop the run loudly, not become a quiet escalated row.
     claude = FakeClaude([ValueError("a bug in our code")])
