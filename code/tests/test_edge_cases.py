@@ -153,15 +153,27 @@ LOST_CARD = article(
 
 def test_the_run_reports_each_property_of_each_case_as_pass_or_fail_and_the_total(tmp_path):
     cases = [
-        {"name": "outage", "company": "HackerRank", "subject": "Down", "issue": "The site shows a 503 error.",
-         "expect": {"status": "escalated", "request_type": "bug"}},
-        {"name": "stolen card", "company": "Visa", "subject": "Stolen", "issue": "My card was stolen.",
-         "expect": {"status": "replied", "sources": True}},
+        {
+            "name": "outage",
+            "company": "HackerRank",
+            "subject": "Down",
+            "issue": "The site shows a 503 error.",
+            "expect": {"status": "escalated", "request_type": "bug"},
+        },
+        {
+            "name": "stolen card",
+            "company": "Visa",
+            "subject": "Stolen",
+            "issue": "My card was stolen.",
+            "expect": {"status": "replied", "sources": True},
+        },
     ]
     # The outage is wrongly replied to as invalid; the stolen card is answered from the article.
     outage_answer = answer_with("This isn't something we can help with.")
     stolen_answer = answer_with("Call Visa Global Customer Assistance.") | {
-        "request_type": "product_issue", "sources": [LOST_CARD.path]}
+        "request_type": "product_issue",
+        "sources": [LOST_CARD.path],
+    }
     claude = FakeClaude([reply(text(json.dumps(outage_answer))), *read_then_answer(LOST_CARD.path, stolen_answer)])
 
     report = run(cases, claude, Corpus([LOST_CARD]), SearchIndex([LOST_CARD]), "claude-haiku-5-5", tmp_path)
@@ -186,11 +198,21 @@ def test_the_command_runs_each_case_saves_its_trace_and_prints_the_report_with_t
     root = tmp_path
     (root / "data").symlink_to(DATA_DIR)
     cases_path = root / "cases.json"
-    cases = [{"name": "stolen card", "company": "Visa", "subject": "Stolen", "issue": "My card was stolen abroad.",
-              "expect": {"status": "replied", "sources": True}}]
+    cases = [
+        {
+            "name": "stolen card",
+            "company": "Visa",
+            "subject": "Stolen",
+            "issue": "My card was stolen abroad.",
+            "expect": {"status": "replied", "sources": True},
+        }
+    ]
     cases_path.write_text(json.dumps(cases), encoding="utf-8")
     answer = answer_with("Report it through Visa's consumer support.") | {
-        "request_type": "product_issue", "product_area": "general_support", "sources": ["visa/support.md"]}
+        "request_type": "product_issue",
+        "product_area": "general_support",
+        "sources": ["visa/support.md"],
+    }
     # One Haiku request of 10,000 input and 1,000 output tokens: $0.0015.
     claude = FakeClaude(read_then_answer("visa/support.md", answer, usage(input_tokens=10_000, output_tokens=1_000)))
 

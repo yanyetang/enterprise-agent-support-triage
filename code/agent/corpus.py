@@ -39,9 +39,7 @@ def _parse_article(text: str, rel_path: Path) -> tuple[str, list[str], str]:
     try:
         frontmatter, body = text.removeprefix("---\n").split("\n---\n", 1)
     except ValueError as err:
-        raise ValueError(
-            f"{rel_path}: no closing '---' line after the frontmatter"
-        ) from err
+        raise ValueError(f"{rel_path}: no closing '---' line after the frontmatter") from err
 
     title = ""
     breadcrumbs = []

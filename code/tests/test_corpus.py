@@ -11,6 +11,7 @@ def write_article(root, rel_path, text):
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(text)
 
+
 ARTICLE = """---
 title: "Configure Email Settings for Tests"
 source_url: "https://support.hackerrank.com/articles/2564162886"
@@ -35,7 +36,9 @@ def test_loads_one_article_with_its_title_and_company(tmp_path):
 
 def test_skips_index_files(tmp_path):
     write_article(tmp_path, "hackerrank/screen/123-email-settings.md", ARTICLE)
-    write_article(tmp_path, "hackerrank/index.md", "# HackerRank Knowledge Base\n\n- [Email](screen/123-email-settings.md)\n")
+    write_article(
+        tmp_path, "hackerrank/index.md", "# HackerRank Knowledge Base\n\n- [Email](screen/123-email-settings.md)\n"
+    )
 
     articles = load_corpus(tmp_path)
 
@@ -103,21 +106,27 @@ def test_file_without_closing_frontmatter_line_raises_an_error_naming_the_file(t
     "rel_path, text, expected",
     [
         pytest.param(
-            "hackerrank/screen/123-email-settings.md", ARTICLE, "Screen / Test Settings",
+            "hackerrank/screen/123-email-settings.md",
+            ARTICLE,
+            "Screen / Test Settings",
             id="first two breadcrumbs",
         ),
         pytest.param(
-            "hackerrank/integrations/123-greenhouse.md", ARTICLE_WITH_THREE_BREADCRUMBS,
+            "hackerrank/integrations/123-greenhouse.md",
+            ARTICLE_WITH_THREE_BREADCRUMBS,
             "Integrations / Applicant Tracking Systems",
             id="only the first two of three breadcrumbs",
         ),
         pytest.param(
-            "visa/support/small-business/dispute-resolution.md", ARTICLE_WITHOUT_BREADCRUMBS,
+            "visa/support/small-business/dispute-resolution.md",
+            ARTICLE_WITHOUT_BREADCRUMBS,
             "Support / Small Business",
             id="folders when there are no breadcrumbs",
         ),
         pytest.param(
-            "visa/support.md", ARTICLE_WITHOUT_BREADCRUMBS, "General",
+            "visa/support.md",
+            ARTICLE_WITHOUT_BREADCRUMBS,
+            "General",
             id="General directly in the company folder",
         ),
     ],

@@ -8,10 +8,12 @@ from tests.helpers import DATA_DIR, article, paths
 
 
 def test_a_different_form_of_a_word_still_matches():
-    index = SearchIndex([
-        article("hackerrank/interviews.md", title="Interviews", body="You can reschedule an interview."),
-        article("hackerrank/billing.md", title="Billing", body="Update your payment card."),
-    ])
+    index = SearchIndex(
+        [
+            article("hackerrank/interviews.md", title="Interviews", body="You can reschedule an interview."),
+            article("hackerrank/billing.md", title="Billing", body="Update your payment card."),
+        ]
+    )
 
     results = index.search("rescheduling")
 
@@ -25,10 +27,12 @@ def test_an_article_about_the_word_ranks_above_one_that_mentions_it_in_passing()
         + "Keep your card safe when you travel. " * 5
     )
     about_refunds = "How refunds work. A refund goes back to your card. Most refunds take five days."
-    index = SearchIndex([
-        article("visa/travel.md", body=in_passing),
-        article("visa/refunds.md", body=about_refunds),
-    ])
+    index = SearchIndex(
+        [
+            article("visa/travel.md", body=in_passing),
+            article("visa/refunds.md", body=about_refunds),
+        ]
+    )
 
     results = index.search("refund")
 
@@ -36,12 +40,14 @@ def test_an_article_about_the_word_ranks_above_one_that_mentions_it_in_passing()
 
 
 def test_a_rare_query_word_counts_more_than_a_common_one():
-    index = SearchIndex([
-        article("hackerrank/account.md", body="Open your account settings page."),
-        article("hackerrank/sso.md", body="Open your sso settings page."),
-        article("hackerrank/billing.md", body="Account billing."),
-        article("hackerrank/teams.md", body="Account teams."),
-    ])
+    index = SearchIndex(
+        [
+            article("hackerrank/account.md", body="Open your account settings page."),
+            article("hackerrank/sso.md", body="Open your sso settings page."),
+            article("hackerrank/billing.md", body="Account billing."),
+            article("hackerrank/teams.md", body="Account teams."),
+        ]
+    )
 
     results = index.search("account sso")
 
@@ -60,10 +66,12 @@ def test_a_match_in_the_title_or_section_ranks_above_a_match_in_the_body(field):
 
 
 def test_a_company_limits_the_search_to_that_company():
-    index = SearchIndex([
-        article("claude/ios/lock-screen.md", title="Lock screen widgets"),
-        article("hackerrank/screen/invite.md", title="Invite candidates to a screen test"),
-    ])
+    index = SearchIndex(
+        [
+            article("claude/ios/lock-screen.md", title="Lock screen widgets"),
+            article("hackerrank/screen/invite.md", title="Invite candidates to a screen test"),
+        ]
+    )
 
     everywhere = index.search("screen")
     hackerrank_only = index.search("screen", company="hackerrank")
@@ -74,11 +82,13 @@ def test_a_company_limits_the_search_to_that_company():
 
 def test_tied_articles_come_back_in_corpus_order_every_time():
     same_text = "Reset your password from the login page."
-    index = SearchIndex([
-        article("claude/a-reset.md", body=same_text),
-        article("claude/b-reset.md", body=same_text),
-        article("claude/c-reset.md", body=same_text),
-    ])
+    index = SearchIndex(
+        [
+            article("claude/a-reset.md", body=same_text),
+            article("claude/b-reset.md", body=same_text),
+            article("claude/c-reset.md", body=same_text),
+        ]
+    )
 
     first = index.search("password")
     second = index.search("password")
@@ -89,9 +99,11 @@ def test_tied_articles_come_back_in_corpus_order_every_time():
 
 @pytest.mark.parametrize("query", ["kubernetes", "", "?!"], ids=["unknown word", "empty", "punctuation only"])
 def test_a_query_that_matches_nothing_returns_no_results(query):
-    index = SearchIndex([
-        article("visa/lost-card.md", title="Lost or stolen card", body="Call us to block your card."),
-    ])
+    index = SearchIndex(
+        [
+            article("visa/lost-card.md", title="Lost or stolen card", body="Call us to block your card."),
+        ]
+    )
 
     assert index.search(query) == []
 
@@ -176,10 +188,12 @@ def test_the_index_of_the_full_corpus_builds_in_under_two_seconds():
 
 def test_with_the_same_word_count_the_shorter_article_ranks_first():
     longer = "Cancel your plan anytime. " + "Billing happens on the first day of each month. " * 4
-    index = SearchIndex([
-        article("claude/long.md", body=longer),
-        article("claude/short.md", body="Cancel your plan anytime."),
-    ])
+    index = SearchIndex(
+        [
+            article("claude/long.md", body=longer),
+            article("claude/short.md", body="Cancel your plan anytime."),
+        ]
+    )
 
     results = index.search("cancel")
 
@@ -187,10 +201,12 @@ def test_with_the_same_word_count_the_shorter_article_ranks_first():
 
 
 def test_a_second_mention_outweighs_a_few_extra_words():
-    index = SearchIndex([
-        article("visa/once.md", body="Refund policy."),
-        article("visa/twice.md", body="Refund policy. Refund fee is charged once a year."),
-    ])
+    index = SearchIndex(
+        [
+            article("visa/once.md", body="Refund policy."),
+            article("visa/twice.md", body="Refund policy. Refund fee is charged once a year."),
+        ]
+    )
 
     results = index.search("refund")
 
