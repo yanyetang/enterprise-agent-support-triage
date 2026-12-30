@@ -47,3 +47,7 @@ CLAUDE.local.md
 .superpowers/
 .metrics/
 .mutmut/
+
+# The challenge starter's agent rules: kept locally, not published
+AGENTS.md
+CLAUDE.md
