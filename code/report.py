@@ -50,9 +50,10 @@ def _flags(n: int, trace: dict, retries: int) -> list[str]:
 
 
 def report(traces: list[dict]) -> str:
-    """One run's report, in ticket order: ticket lines, flags, reworded queries, then articles many tickets cite."""
+    """One run's report, in ticket order: ticket lines, flags, reworded queries, much-cited articles, summary."""
     lines, flags, reworded = [], [], []
     citing = defaultdict(list)  # article path -> the tickets that cite it
+    retried = 0  # tickets that needed at least one grounding retry
     for n, trace in enumerate(traces, start=1):
         tool_calls = sum(1 for step in trace["steps"] if "tool" in step)
         retries = sum(1 for step in trace["steps"] if "correction" in step)
@@ -63,6 +64,8 @@ def report(traces: list[dict]) -> str:
         line += f"; tool calls {tool_calls}, retries {retries}, tokens {tokens:,}, cost ${trace['cost']:.4f}"
         lines.append(line)
         flags.extend(_flags(n, trace, retries))
+        if retries:
+            retried += 1
         for path in dict.fromkeys(trace["answer"]["sources"]):  # each article once per ticket, in order
             citing[path].append(n)
         queries = [step["input"]["query"] for step in trace["steps"] if step.get("tool") == "search_corpus"]
@@ -73,7 +76,8 @@ def report(traces: list[dict]) -> str:
         for path, tickets in citing.items()
         if len(tickets) >= MANY_CITATIONS
     ]
-    return "\n".join(lines + flags + reworded + cited)
+    summary = [f"Grounding retries: {retried} of {len(traces)} ({retried / len(traces):.0%})"]
+    return "\n".join(lines + flags + reworded + cited + summary)
 
 
 def main(folder: Path | None = None, root: Path = ROOT) -> None:
