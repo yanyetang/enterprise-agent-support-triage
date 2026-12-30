@@ -184,8 +184,34 @@ agent errors. These tickets have no human answers, so the run is checked with th
   questions the design expected the cardholder articles to answer.
 - Four searches were weak (tickets 12, 17, 24, 27), and 23 of 29 tickets reworded at least one search.
 
+### Run-level signals (#42)
+
+The trace report now ends with a summary of the whole run, aimed at under-escalation: replying when a person should
+have taken the ticket. On the full run's saved traces (free, no API calls):
+
+```text
+visa/support.md cited by tickets 3, 16, 19, 22, 25
+Grounding retries: 2 of 29 (7%)
+Escalated: 12 of 29 (41%): tool-call limit 1, not grounded 0, agent error 0, policy 11
+Single-source replies: 6 of 17 replies (35%)
+```
+
+- **One article backs five Visa tickets.** `visa/support.md` is the general Visa Consumer Support page. It was cited
+  for a request for help (3), identity theft (16), a disputed charge (19), emergency cash (22) and a card blocked
+  abroad (25). The page does cover lost and stolen cards and sends cardholders to their issuer, so citing it can be
+  right, but a broad page that fits many questions is the pattern this signal is for. Tickets 3 and 19 rest on it
+  alone.
+- **Grounding retries:** tickets 5 and 9; both answers were grounded on the retry.
+- **Escalations:** 11 by policy and 1 at the tool-call limit (23); none for grounding or agent errors.
+- **Single-source replies:** tickets 3, 8, 10, 18, 19 and 21.
+- These are one run's numbers. They become signals when compared with the next run, for example after a prompt
+  change; the report does not compare runs yet.
+
 ## Follow-ups
 
 - Over-escalation on answerable tickets (finding 1): #30, done; see above.
 - Prompt caching for the unchanged prefix (finding 3): #31, done; see above.
 - Full run: ticket 23's tool-call limit and the Visa escalations (16, 29) are not ticketed yet.
+- Run-level signals for under-escalation: #42, done; see above.
+- Always escalate tickets on high-risk topics, whatever the corpus says: #43.
+- The five Visa tickets citing `visa/support.md`: not ticketed yet.
