@@ -2,6 +2,7 @@
 
 import json
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 from agent.search import tokenize
@@ -19,6 +20,10 @@ REASONS = {
 # Chosen from the first three runs' 31 queries: the five weakest were never used; the first used one was 1.73.
 # Revisit after a larger run.
 WEAK_SCORE_PER_WORD = 1.6
+
+# An article cited by at least this many tickets is listed: different tickets resting on one article
+# can mean it is cited as cover rather than as the answer.
+MANY_CITATIONS = 3
 
 
 def _flags(n: int, trace: dict, retries: int) -> list[str]:
@@ -45,8 +50,9 @@ def _flags(n: int, trace: dict, retries: int) -> list[str]:
 
 
 def report(traces: list[dict]) -> str:
-    """The report for one run's traces, in ticket order: a line per ticket, the flags, then the reworded queries."""
+    """One run's report, in ticket order: ticket lines, flags, reworded queries, then articles many tickets cite."""
     lines, flags, reworded = [], [], []
+    citing = defaultdict(list)  # article path -> the tickets that cite it
     for n, trace in enumerate(traces, start=1):
         tool_calls = sum(1 for step in trace["steps"] if "tool" in step)
         retries = sum(1 for step in trace["steps"] if "correction" in step)
@@ -57,10 +63,17 @@ def report(traces: list[dict]) -> str:
         line += f"; tool calls {tool_calls}, retries {retries}, tokens {tokens:,}, cost ${trace['cost']:.4f}"
         lines.append(line)
         flags.extend(_flags(n, trace, retries))
+        for path in trace["answer"]["sources"]:
+            citing[path].append(n)
         queries = [step["input"]["query"] for step in trace["steps"] if step.get("tool") == "search_corpus"]
         if len(queries) > 1:
             reworded.append(f"Ticket {n} reworded: " + " -> ".join(f'"{query}"' for query in queries))
-    return "\n".join(lines + flags + reworded)
+    cited = [
+        f"{path} cited by tickets " + ", ".join(map(str, tickets))
+        for path, tickets in citing.items()
+        if len(tickets) >= MANY_CITATIONS
+    ]
+    return "\n".join(lines + flags + reworded + cited)
 
 
 def main(folder: Path | None = None, root: Path = ROOT) -> None:

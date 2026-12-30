@@ -227,3 +227,13 @@ def test_a_ticket_with_exactly_two_searches_lists_them():
     lines = report([trace]).splitlines()
 
     assert 'Ticket 1 reworded: "lost card" -> "stolen card"' in lines, lines
+
+
+def test_an_article_cited_by_three_tickets_is_listed_with_their_ticket_numbers():
+    # Three different tickets resting on the same article can mean it is used as cover, not as the answer.
+    lost_card = "visa/support/lost-card.md"
+    traces = [make_trace(sources=[lost_card]) for _ in range(3)]
+
+    lines = report(traces).splitlines()
+
+    assert f"{lost_card} cited by tickets 1, 2, 3" in lines, lines
