@@ -80,9 +80,14 @@ def report(traces: list[dict]) -> str:
     escalated = sum(1 for trace in traces if trace["answer"]["status"] == "escalated")
     reasons = Counter(trace["reason"] for trace in traces)
     by_reason = ", ".join(f"{words} {reasons[reason]}" for reason, words in REASONS.items())
+    replies = [trace["answer"] for trace in traces if trace["answer"]["status"] == "replied"]
+    single = sum(1 for answer in replies if len(answer["sources"]) == 1)
+    # With no replies there is no share to give, only the count.
+    single_share = f" ({single / len(replies):.0%})" if replies else ""
     summary = [
         f"Grounding retries: {retried} of {total} ({retried / total:.0%})",
         f"Escalated: {escalated} of {total} ({escalated / total:.0%}): {by_reason}",
+        f"Single-source replies: {single} of {len(replies)} replies{single_share}",
     ]
     return "\n".join(lines + flags + reworded + cited + summary)
 

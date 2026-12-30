@@ -280,3 +280,30 @@ def test_the_run_summary_counts_escalations_by_reason_including_reasons_with_non
     # The reasons in the order the report names them for each ticket.
     expected = "Escalated: 4 of 10 (40%): tool-call limit 1, not grounded 1, agent error 0, policy 2"
     assert expected in lines, lines
+
+
+def test_the_run_summary_gives_the_share_of_replies_that_rest_on_a_single_source():
+    # Out of replies only: an escalation citing one article is not an answer resting on it.
+    one = ["visa/support/lost-card.md"]
+    two = ["visa/support/lost-card.md", "visa/support/travel.md"]
+    traces = [
+        make_trace(sources=one),
+        make_trace(sources=two),
+        make_trace(sources=two),
+        make_trace(sources=two),
+        make_trace(status="escalated", reason="policy", sources=one),
+        make_trace(status="escalated", reason="policy"),
+    ]
+
+    lines = report(traces).splitlines()
+
+    assert "Single-source replies: 1 of 4 replies (25%)" in lines, lines
+
+
+def test_a_run_with_no_replies_shows_0_of_0_single_source_replies_without_a_share():
+    # Every ticket escalated: there is nothing to divide by, so only the count is shown.
+    traces = [make_trace(status="escalated", reason="policy") for _ in range(2)]
+
+    lines = report(traces).splitlines()
+
+    assert "Single-source replies: 0 of 0 replies" in lines, lines
