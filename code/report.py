@@ -2,7 +2,7 @@
 
 import json
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from agent.search import tokenize
@@ -76,7 +76,14 @@ def report(traces: list[dict]) -> str:
         for path, tickets in citing.items()
         if len(tickets) >= MANY_CITATIONS
     ]
-    summary = [f"Grounding retries: {retried} of {len(traces)} ({retried / len(traces):.0%})"]
+    total = len(traces)
+    escalated = sum(1 for trace in traces if trace["answer"]["status"] == "escalated")
+    reasons = Counter(trace["reason"] for trace in traces)
+    by_reason = ", ".join(f"{words} {reasons[reason]}" for reason, words in REASONS.items())
+    summary = [
+        f"Grounding retries: {retried} of {total} ({retried / total:.0%})",
+        f"Escalated: {escalated} of {total} ({escalated / total:.0%}): {by_reason}",
+    ]
     return "\n".join(lines + flags + reworded + cited + summary)
 
 

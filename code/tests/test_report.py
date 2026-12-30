@@ -264,3 +264,19 @@ def test_the_run_summary_gives_the_share_of_tickets_that_needed_a_grounding_retr
 
     # 3 of 29 is 10.3%, shown to the nearest whole percent.
     assert "Grounding retries: 3 of 29 (10%)" in lines, lines
+
+
+def test_the_run_summary_counts_escalations_by_reason_including_reasons_with_none():
+    # Every reason is shown, even at 0, so two runs' lines can be compared side by side.
+    traces = [
+        make_trace(status="escalated", reason="policy"),
+        make_trace(status="escalated", reason="policy"),
+        make_trace(status="escalated", reason="not_grounded"),
+        make_trace(status="escalated", reason="tool_call_limit"),
+    ] + [make_trace() for _ in range(6)]
+
+    lines = report(traces).splitlines()
+
+    # The reasons in the order the report names them for each ticket.
+    expected = "Escalated: 4 of 10 (40%): tool-call limit 1, not grounded 1, agent error 0, policy 2"
+    assert expected in lines, lines
