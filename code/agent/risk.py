@@ -24,9 +24,16 @@ HIGH_RISK_TOPICS: dict[str, RiskTopic] = {
     ),
     "account takeover": RiskTopic(
         reason="A hacked or compromised account needs a person to lock it and confirm who owns it.",
-        phrases=("hack", "hacked", "account was compromised", "account has been compromised"),
+        # Not a bare "hack": "a quick hack to export results" is a shortcut, not an attack.
+        phrases=("hacked", "account was compromised", "account has been compromised"),
     ),
 }
+
+
+def _pattern(phrase: str) -> str:
+    """A phrase as a whole-word pattern whose words may be split by any run of spaces, tabs or line breaks."""
+    # \b marks a word edge, so "hacked" does not match inside a longer word; \s+ is one or more whitespace characters.
+    return r"\b" + r"\s+".join(re.escape(word) for word in phrase.split()) + r"\b"
 
 
 def high_risk_topic(ticket: dict) -> str:
@@ -34,7 +41,6 @@ def high_risk_topic(ticket: dict) -> str:
     text = f"{ticket['subject']}\n{ticket['issue']}"
     for topic, risk in HIGH_RISK_TOPICS.items():
         for phrase in risk.phrases:
-            # \b marks a word edge, so "hack" matches "was hack," but not "HackerRank".
-            if re.search(rf"\b{re.escape(phrase)}\b", text, re.IGNORECASE):
+            if re.search(_pattern(phrase), text, re.IGNORECASE):
                 return topic
     return ""

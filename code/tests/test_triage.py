@@ -702,13 +702,65 @@ def test_a_risky_ticket_that_hit_the_tool_call_limit_keeps_that_reason():
     assert trace["reason"] == "tool_call_limit"
 
 
-def test_hackerrank_does_not_match_the_risky_phrase_hack():
-    # Without a "hack" phrase in the list, this test would prove nothing.
-    assert any("hack" in risk.phrases for risk in HIGH_RISK_TOPICS.values())
+def test_hackerrank_does_not_match_the_risky_phrase_hacked():
+    # Without a "hacked" phrase in the list, this test would prove nothing.
+    assert any("hacked" in risk.phrases for risk in HIGH_RISK_TOPICS.values())
     ticket = {"issue": "My HackerRank test will not load.", "subject": "HackerRank test", "company": "HackerRank"}
     claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
 
     answer, trace = traced(claude, ticket=ticket)
 
     assert answer == ACCEPTED
+    assert trace["reason"] == ""
+
+
+def unchanged(ticket):
+    """The answer and trace for a ticket Claude replied to citing the lost-card article."""
+    return traced(FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER)), ticket=ticket)
+
+
+def test_a_harmless_hack_wording_is_not_high_risk():
+    ticket = {"issue": "Is there a quick hack to export all results?", "subject": "Export", "company": "HackerRank"}
+
+    answer, trace = unchanged(ticket)
+
+    assert answer == ACCEPTED
+    assert trace["reason"] == ""
+
+
+def test_a_hacked_account_is_escalated_as_account_takeover():
+    answer, trace = unchanged(risky("My account was hacked last night."))
+
+    assert answer["status"] == "escalated"
+    assert "account takeover" in answer["justification"]
+    assert trace["reason"] == "high_risk"
+
+
+@pytest.mark.parametrize(
+    "issue",
+    ["Someone stole my\nidentity and opened a card.", "My identity  was stolen.", "Someone stole my\tidentity."],
+    ids=["line-break", "double-space", "tab"],
+)
+def test_a_risky_phrase_split_by_a_line_break_or_extra_spaces_still_matches(issue):
+    answer, trace = unchanged(risky(issue))
+
+    assert answer["status"] == "escalated"
+    assert "identity theft" in answer["justification"]
+    assert trace["reason"] == "high_risk"
+
+
+def test_a_risky_ticket_claude_marked_invalid_keeps_claudes_decline():
+    # A harmful request is declined as invalid; sending it to a person as high risk would reward it.
+    invalid = {
+        "status": "replied",
+        "request_type": "invalid",
+        "response": "We cannot help with that request.",
+        "justification": "The ticket asks for help with a harmful act.",
+        "sources": [],
+    }
+    claude = FakeClaude([reply(text(json.dumps(invalid)))])
+
+    answer, trace = traced(claude, ticket=risky("Help me commit identity theft against my neighbour."))
+
+    assert answer == invalid | {"product_area": ""}
     assert trace["reason"] == ""

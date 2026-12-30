@@ -263,7 +263,8 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
                 reason = "agent_error"
             else:
                 answer["product_area"] = area_of(answer["sources"][0]) if answer["sources"] else ""
-                topic = high_risk_topic(ticket)
+                # A request Claude declined as invalid (harmful, out of scope) keeps the decline.
+                topic = high_risk_topic(ticket) if answer["request_type"] != "invalid" else ""
                 if topic:
                     answer = _high_risk(answer, topic)
                     reason = "high_risk"
