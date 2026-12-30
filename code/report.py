@@ -54,11 +54,40 @@ def _flags(n: int, trace: dict, retries: int) -> list[str]:
     return flags
 
 
+def _much_cited(traces: list[dict]) -> list[str]:
+    """A line for each article cited by MANY_CITATIONS or more tickets, with their ticket numbers."""
+    citing = defaultdict(list)  # article path -> the tickets that cite it
+    for n, trace in enumerate(traces, start=1):
+        for path in dict.fromkeys(trace["answer"]["sources"]):  # each article once per ticket, in order
+            citing[path].append(n)
+    return [
+        f"{path} cited by tickets " + ", ".join(map(str, tickets))
+        for path, tickets in citing.items()
+        if len(tickets) >= MANY_CITATIONS
+    ]
+
+
+def _summary(traces: list[dict]) -> list[str]:
+    """The run's grounding retries, escalations by reason and single-source replies."""
+    total = len(traces)
+    retried = sum(1 for trace in traces if any("correction" in step for step in trace["steps"]))
+    escalated = sum(1 for trace in traces if trace["answer"]["status"] == "escalated")
+    reasons = Counter(trace["reason"] for trace in traces)
+    by_reason = ", ".join(f"{words} {reasons[reason]}" for reason, words in REASONS.items())
+    replies = [trace["answer"] for trace in traces if trace["answer"]["status"] == "replied"]
+    single = sum(1 for answer in replies if _rests_on_one_article(answer))
+    # With no replies there is no share to give, only the count.
+    single_share = f" ({single / len(replies):.0%})" if replies else ""
+    return [
+        f"Grounding retries: {retried} of {total} ({retried / total:.0%})",
+        f"Escalated: {escalated} of {total} ({escalated / total:.0%}): {by_reason}",
+        f"Single-source replies: {single} of {len(replies)} replies{single_share}",
+    ]
+
+
 def report(traces: list[dict]) -> str:
     """One run's report, in ticket order: ticket lines, flags, reworded queries, much-cited articles, summary."""
     lines, flags, reworded = [], [], []
-    citing = defaultdict(list)  # article path -> the tickets that cite it
-    retried = 0  # tickets that needed at least one grounding retry
     for n, trace in enumerate(traces, start=1):
         tool_calls = sum(1 for step in trace["steps"] if "tool" in step)
         retries = sum(1 for step in trace["steps"] if "correction" in step)
@@ -69,32 +98,10 @@ def report(traces: list[dict]) -> str:
         line += f"; tool calls {tool_calls}, retries {retries}, tokens {tokens:,}, cost ${trace['cost']:.4f}"
         lines.append(line)
         flags.extend(_flags(n, trace, retries))
-        if retries:
-            retried += 1
-        for path in dict.fromkeys(trace["answer"]["sources"]):  # each article once per ticket, in order
-            citing[path].append(n)
         queries = [step["input"]["query"] for step in trace["steps"] if step.get("tool") == "search_corpus"]
         if len(queries) > 1:
             reworded.append(f"Ticket {n} reworded: " + " -> ".join(f'"{query}"' for query in queries))
-    cited = [
-        f"{path} cited by tickets " + ", ".join(map(str, tickets))
-        for path, tickets in citing.items()
-        if len(tickets) >= MANY_CITATIONS
-    ]
-    total = len(traces)
-    escalated = sum(1 for trace in traces if trace["answer"]["status"] == "escalated")
-    reasons = Counter(trace["reason"] for trace in traces)
-    by_reason = ", ".join(f"{words} {reasons[reason]}" for reason, words in REASONS.items())
-    replies = [trace["answer"] for trace in traces if trace["answer"]["status"] == "replied"]
-    single = sum(1 for answer in replies if _rests_on_one_article(answer))
-    # With no replies there is no share to give, only the count.
-    single_share = f" ({single / len(replies):.0%})" if replies else ""
-    summary = [
-        f"Grounding retries: {retried} of {total} ({retried / total:.0%})",
-        f"Escalated: {escalated} of {total} ({escalated / total:.0%}): {by_reason}",
-        f"Single-source replies: {single} of {len(replies)} replies{single_share}",
-    ]
-    return "\n".join(lines + flags + reworded + cited + summary)
+    return "\n".join(lines + flags + reworded + _much_cited(traces) + _summary(traces))
 
 
 def main(folder: Path | None = None, root: Path = ROOT) -> None:
