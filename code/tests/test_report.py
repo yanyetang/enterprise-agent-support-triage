@@ -307,3 +307,14 @@ def test_a_run_with_no_replies_shows_0_of_0_single_source_replies_without_a_shar
     lines = report(traces).splitlines()
 
     assert "Single-source replies: 0 of 0 replies" in lines, lines
+
+
+def test_a_reply_citing_one_article_twice_rests_on_a_single_source():
+    # Counted by distinct articles, as the citation list counts them, in the flag and in the summary.
+    lost_card = "visa/support/lost-card.md"
+    trace = make_trace(sources=[lost_card, lost_card])
+
+    lines = report([trace]).splitlines()
+
+    assert "Ticket 1: replied on a single source" in lines, lines
+    assert "Single-source replies: 1 of 1 replies (100%)" in lines, lines

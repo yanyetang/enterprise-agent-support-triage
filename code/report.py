@@ -26,6 +26,11 @@ WEAK_SCORE_PER_WORD = 1.6
 MANY_CITATIONS = 3
 
 
+def _rests_on_one_article(answer: dict) -> bool:
+    """Whether the answer cites exactly one article, however many times it lists it."""
+    return len(set(answer["sources"])) == 1
+
+
 def _flags(n: int, trace: dict, retries: int) -> list[str]:
     """Ticket n's flags: the tool-call limit, a grounding retry, a single source, then each empty or weak search."""
     flags = []
@@ -34,7 +39,7 @@ def _flags(n: int, trace: dict, retries: int) -> list[str]:
     if retries:
         flags.append(f"Ticket {n}: needed a grounding retry")
     answer = trace["answer"]
-    if answer["status"] == "replied" and len(answer["sources"]) == 1:
+    if answer["status"] == "replied" and _rests_on_one_article(answer):
         flags.append(f"Ticket {n}: replied on a single source")
     for step in trace["steps"]:
         if step.get("tool") != "search_corpus":
@@ -81,7 +86,7 @@ def report(traces: list[dict]) -> str:
     reasons = Counter(trace["reason"] for trace in traces)
     by_reason = ", ".join(f"{words} {reasons[reason]}" for reason, words in REASONS.items())
     replies = [trace["answer"] for trace in traces if trace["answer"]["status"] == "replied"]
-    single = sum(1 for answer in replies if len(answer["sources"]) == 1)
+    single = sum(1 for answer in replies if _rests_on_one_article(answer))
     # With no replies there is no share to give, only the count.
     single_share = f" ({single / len(replies):.0%})" if replies else ""
     summary = [
