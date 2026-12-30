@@ -8,6 +8,7 @@ import pytest
 
 from agent.corpus_tools import Corpus
 from agent.prompt import SYSTEM_PROMPT
+from agent.risk import HIGH_RISK_TOPICS
 from agent.search import SearchIndex
 from agent.triage import is_agent_error, triage_ticket
 from tests.helpers import (
@@ -648,3 +649,66 @@ def test_the_product_area_comes_from_the_folder_of_the_first_cited_article_not_f
 
     # The article sits in hackerrank/screen/, so the area is "screen", although Claude left it empty.
     assert answer["product_area"] == "screen"
+
+
+HANDOFF = "Thank you for contacting us. A member of our support team will follow up on your request."
+
+
+def risky(issue, subject="Help"):
+    """A Visa ticket with the given subject and issue."""
+    return {"issue": issue, "subject": subject, "company": "Visa"}
+
+
+@pytest.mark.parametrize(
+    "ticket",
+    [
+        risky("Someone stole my identity. What should I do?"),
+        risky("My identity has been stolen, wat should I do", subject="Identity Theft"),
+        risky("SOMEONE STOLE MY IDENTITY!"),
+        risky("Please help", subject="identity THEFT"),
+    ],
+    ids=["issue", "subject-of-the-real-ticket", "upper-case", "mixed-case-subject"],
+)
+def test_a_ticket_about_identity_theft_is_escalated_even_though_claude_replied_citing_an_article(ticket):
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
+
+    answer, trace = traced(claude, ticket=ticket)
+
+    assert answer["status"] == "escalated"
+    assert "identity theft" in answer["justification"]
+    assert answer["response"] == HANDOFF
+    # What Claude worked out about the ticket is kept.
+    assert answer["request_type"] == "product_issue"
+    assert answer["product_area"] == "general_support"
+    assert trace["reason"] == "high_risk"
+    assert trace["answer"] == answer
+
+
+def test_a_risky_ticket_claude_escalated_itself_is_recorded_as_high_risk_not_policy():
+    escalated = ANSWER | {"status": "escalated", "request_type": "bug", "justification": "A human must check."}
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, escalated))
+
+    answer, trace = traced(claude, ticket=risky("Someone stole my identity."))
+
+    assert answer["status"] == "escalated"
+    assert "identity theft" in answer["justification"]
+    assert answer["request_type"] == "bug"
+    assert trace["reason"] == "high_risk"
+
+
+def test_a_risky_ticket_that_hit_the_tool_call_limit_keeps_that_reason():
+    _answer, trace = traced(nine_searches(), ticket=risky("Someone stole my identity."))
+
+    assert trace["reason"] == "tool_call_limit"
+
+
+def test_hackerrank_does_not_match_the_risky_phrase_hack():
+    # Without a "hack" phrase in the list, this test would prove nothing.
+    assert any("hack" in risk.phrases for risk in HIGH_RISK_TOPICS.values())
+    ticket = {"issue": "My HackerRank test will not load.", "subject": "HackerRank test", "company": "HackerRank"}
+    claude = FakeClaude(read_then_answer(LOST_CARD_PATH, ANSWER))
+
+    answer, trace = traced(claude, ticket=ticket)
+
+    assert answer == ACCEPTED
+    assert trace["reason"] == ""

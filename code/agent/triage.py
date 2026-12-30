@@ -13,6 +13,7 @@ import anthropic
 from agent.corpus_tools import Corpus
 from agent.cost import USAGE_FIELDS, request_cost, token_counts
 from agent.prompt import SYSTEM_PROMPT
+from agent.risk import high_risk_topic
 from agent.schema import answer_schema, area_of
 from agent.search import SearchIndex
 
@@ -125,6 +126,15 @@ def _escalated(justification: str) -> dict:
         "response": "Thank you for contacting us. A member of our support team will follow up on your request.",
         "justification": justification,
         "sources": [],
+    }
+
+
+def _high_risk(answer: dict, topic: str) -> dict:
+    """A handoff for a ticket on a high-risk topic; Claude's request type and the product area are kept."""
+    justification = f"Escalated: the ticket is about {topic}, a high-risk topic that a person must handle."
+    return _escalated(justification) | {
+        "request_type": answer["request_type"],
+        "product_area": answer["product_area"],
     }
 
 
@@ -253,7 +263,11 @@ def triage_ticket(ticket: dict, client, corpus: Corpus, index: SearchIndex, mode
                 reason = "agent_error"
             else:
                 answer["product_area"] = area_of(answer["sources"][0]) if answer["sources"] else ""
-                if answer["status"] == "escalated":
+                topic = high_risk_topic(ticket)
+                if topic:
+                    answer = _high_risk(answer, topic)
+                    reason = "high_risk"
+                elif answer["status"] == "escalated":
                     reason = "policy"
             return _finish(trace, answer, reason)
         tool_uses = [block for block in reply.content if block.type == "tool_use"]

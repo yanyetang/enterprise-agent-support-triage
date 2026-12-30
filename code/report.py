@@ -13,6 +13,7 @@ REASONS = {
     "not_grounded": "not grounded",
     "agent_error": "agent error",
     "policy": "policy",
+    "high_risk": "high risk",
 }
 
 # A search is weak when its top score per query word is below this.

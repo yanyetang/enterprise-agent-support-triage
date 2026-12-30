@@ -65,8 +65,10 @@ def test_each_ticket_line_shows_its_tool_calls_retries_tokens_and_cost():
     assert "Ticket 1: replied; tool calls 2, retries 1, tokens 1,500, cost $0.0004" in lines, lines
 
 
-@pytest.mark.parametrize(("reason", "words"), [("agent_error", "agent error"), ("policy", "policy")])
-def test_an_agent_error_or_a_policy_escalation_is_reported_with_its_reason_in_words(reason, words):
+@pytest.mark.parametrize(
+    ("reason", "words"), [("agent_error", "agent error"), ("policy", "policy"), ("high_risk", "high risk")]
+)
+def test_an_agent_error_policy_or_high_risk_escalation_is_reported_with_its_reason_in_words(reason, words):
     trace = make_trace(status="escalated", reason=reason)
 
     lines = report([trace]).splitlines()
