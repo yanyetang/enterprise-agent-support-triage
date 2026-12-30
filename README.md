@@ -10,7 +10,7 @@ I built it as a practice run of the [HackerRank Orchestrate May 2026](https://gi
 
 ## How it works
 
-- **Retrieval as tools, in its own loop.** Claude calls four read-only tools over the corpus: BM25 keyword search and browsing by section, up to 8 calls a ticket. There is no vector index: for 774 short articles, keyword search plus rewording and browsing is enough, and it is deterministic.
+- **Agentic RAG: retrieval as tools, in its own loop.** Instead of one fixed lookup, Claude decides what to search and read, calling four read-only tools over the corpus: BM25 keyword search and browsing by section, up to 8 calls a ticket. There is no vector index: for 774 short articles, keyword search plus rewording and browsing is enough, and it is deterministic.
 - **Code checks every answer.** Answers follow a fixed JSON schema. Every cited article must have been opened during the ticket, or Claude gets one chance to fix the answer before the ticket escalates. Code, not Claude, sets the product area from the first cited article. Refusals, API errors and the tool-call limit end in an escalation, never a guess.
 - **A report watches for under-escalation.** From saved traces, with no API calls, it flags weak searches and grounding retries for each ticket. For the whole run, it lists articles that many tickets cite, escalations by reason and the share of single-source replies. This came from the AI judge's feedback.
 
