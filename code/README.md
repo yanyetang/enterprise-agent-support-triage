@@ -91,7 +91,10 @@ uv run --project code python code/report.py code/traces/<run-folder>     # a giv
 ```
 
 One line per ticket (status, escalation reason, tool calls, retries, tokens, cost), then flags (tool-call limit,
-grounding retry, single-source reply, empty or weak search), then each ticket's reworded queries.
+grounding retry, single-source reply, empty or weak search), then each ticket's reworded queries. It ends with the
+signals of under-escalation (replying when a person should take the ticket) for the whole run: articles cited by three
+or more tickets, then the share of tickets that needed a grounding retry, escalations by reason, and the share of
+replies resting on a single article.
 Runs saved before the report existed have no escalation reason; the command stops and says to run the agent again.
 
 ## Test
