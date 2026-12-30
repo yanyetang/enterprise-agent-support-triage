@@ -65,8 +65,10 @@ def test_each_ticket_line_shows_its_tool_calls_retries_tokens_and_cost():
     assert "Ticket 1: replied; tool calls 2, retries 1, tokens 1,500, cost $0.0004" in lines, lines
 
 
-@pytest.mark.parametrize(("reason", "words"), [("agent_error", "agent error"), ("policy", "policy")])
-def test_an_agent_error_or_a_policy_escalation_is_reported_with_its_reason_in_words(reason, words):
+@pytest.mark.parametrize(
+    ("reason", "words"), [("agent_error", "agent error"), ("policy", "policy"), ("high_risk", "high risk")]
+)
+def test_an_agent_error_policy_or_high_risk_escalation_is_reported_with_its_reason_in_words(reason, words):
     trace = make_trace(status="escalated", reason=reason)
 
     lines = report([trace]).splitlines()
@@ -273,12 +275,13 @@ def test_the_run_summary_counts_escalations_by_reason_including_reasons_with_non
         make_trace(status="escalated", reason="policy"),
         make_trace(status="escalated", reason="not_grounded"),
         make_trace(status="escalated", reason="tool_call_limit"),
-    ] + [make_trace() for _ in range(6)]
+        make_trace(status="escalated", reason="high_risk"),
+    ] + [make_trace() for _ in range(5)]
 
     lines = report(traces).splitlines()
 
     # The reasons in the order the report names them for each ticket.
-    expected = "Escalated: 4 of 10 (40%): tool-call limit 1, not grounded 1, agent error 0, policy 2"
+    expected = "Escalated: 5 of 10 (50%): tool-call limit 1, not grounded 1, agent error 0, policy 2, high risk 1"
     assert expected in lines, lines
 
 
