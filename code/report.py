@@ -2,6 +2,7 @@
 
 import json
 import sys
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from agent.search import tokenize
@@ -20,6 +21,15 @@ REASONS = {
 # Revisit after a larger run.
 WEAK_SCORE_PER_WORD = 1.6
 
+# An article cited by at least this many tickets is listed: different tickets resting on one article
+# can mean it is cited as cover rather than as the answer.
+MANY_CITATIONS = 3
+
+
+def _rests_on_one_article(answer: dict) -> bool:
+    """Whether the answer cites exactly one article, however many times it lists it."""
+    return len(set(answer["sources"])) == 1
+
 
 def _flags(n: int, trace: dict, retries: int) -> list[str]:
     """Ticket n's flags: the tool-call limit, a grounding retry, a single source, then each empty or weak search."""
@@ -29,7 +39,7 @@ def _flags(n: int, trace: dict, retries: int) -> list[str]:
     if retries:
         flags.append(f"Ticket {n}: needed a grounding retry")
     answer = trace["answer"]
-    if answer["status"] == "replied" and len(answer["sources"]) == 1:
+    if answer["status"] == "replied" and _rests_on_one_article(answer):
         flags.append(f"Ticket {n}: replied on a single source")
     for step in trace["steps"]:
         if step.get("tool") != "search_corpus":
@@ -44,8 +54,39 @@ def _flags(n: int, trace: dict, retries: int) -> list[str]:
     return flags
 
 
+def _much_cited(traces: list[dict]) -> list[str]:
+    """A line for each article cited by MANY_CITATIONS or more tickets, with their ticket numbers."""
+    citing = defaultdict(list)  # article path -> the tickets that cite it
+    for n, trace in enumerate(traces, start=1):
+        for path in dict.fromkeys(trace["answer"]["sources"]):  # each article once per ticket, in order
+            citing[path].append(n)
+    return [
+        f"{path} cited by tickets " + ", ".join(map(str, tickets))
+        for path, tickets in citing.items()
+        if len(tickets) >= MANY_CITATIONS
+    ]
+
+
+def _summary(traces: list[dict]) -> list[str]:
+    """The run's grounding retries, escalations by reason and single-source replies."""
+    total = len(traces)
+    retried = sum(1 for trace in traces if any("correction" in step for step in trace["steps"]))
+    escalated = sum(1 for trace in traces if trace["answer"]["status"] == "escalated")
+    reasons = Counter(trace["reason"] for trace in traces)
+    by_reason = ", ".join(f"{words} {reasons[reason]}" for reason, words in REASONS.items())
+    replies = [trace["answer"] for trace in traces if trace["answer"]["status"] == "replied"]
+    single = sum(1 for answer in replies if _rests_on_one_article(answer))
+    # With no replies there is no share to give, only the count.
+    single_share = f" ({single / len(replies):.0%})" if replies else ""
+    return [
+        f"Grounding retries: {retried} of {total} ({retried / total:.0%})",
+        f"Escalated: {escalated} of {total} ({escalated / total:.0%}): {by_reason}",
+        f"Single-source replies: {single} of {len(replies)} replies{single_share}",
+    ]
+
+
 def report(traces: list[dict]) -> str:
-    """The report for one run's traces, in ticket order: a line per ticket, the flags, then the reworded queries."""
+    """One run's report, in ticket order: ticket lines, flags, reworded queries, much-cited articles, summary."""
     lines, flags, reworded = [], [], []
     for n, trace in enumerate(traces, start=1):
         tool_calls = sum(1 for step in trace["steps"] if "tool" in step)
@@ -60,7 +101,7 @@ def report(traces: list[dict]) -> str:
         queries = [step["input"]["query"] for step in trace["steps"] if step.get("tool") == "search_corpus"]
         if len(queries) > 1:
             reworded.append(f"Ticket {n} reworded: " + " -> ".join(f'"{query}"' for query in queries))
-    return "\n".join(lines + flags + reworded)
+    return "\n".join(lines + flags + reworded + _much_cited(traces) + _summary(traces))
 
 
 def main(folder: Path | None = None, root: Path = ROOT) -> None:

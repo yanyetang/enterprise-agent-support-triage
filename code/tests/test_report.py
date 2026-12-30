@@ -127,8 +127,11 @@ def test_a_ticket_that_searched_more_than_once_lists_its_queries_in_order_after_
 
     lines = report([reworded, searched_once]).splitlines()
 
-    # Last line: after the ticket lines and after the flags (this ticket has two).
-    assert lines[-1] == 'Ticket 1 reworded: "lost card" -> "stolen card" -> "card stolen abroad"', lines
+    # After the ticket lines and after this ticket's two flags.
+    reworded_line = 'Ticket 1 reworded: "lost card" -> "stolen card" -> "card stolen abroad"'
+    flag_lines = ["Ticket 1: needed a grounding retry", "Ticket 1: replied on a single source"]
+    assert reworded_line in lines, lines
+    assert lines.index(reworded_line) > max(lines.index(flag) for flag in flag_lines), lines
     assert not any(line.startswith("Ticket 2 reworded") for line in lines), "one search is not a rewording"
 
 
@@ -140,7 +143,8 @@ def test_the_command_prints_the_report_for_a_trace_folder_in_ticket_order(tmp_pa
 
     main(tmp_path)
 
-    assert capsys.readouterr().out.splitlines() == [
+    # The run summary follows; its lines have their own tests.
+    assert capsys.readouterr().out.splitlines()[:3] == [
         "Ticket 1: replied; tool calls 0, retries 0, tokens 0, cost $0.0000",
         "Ticket 2: escalated (tool-call limit); tool calls 0, retries 0, tokens 0, cost $0.0000",
         "Ticket 2: hit the tool-call limit",
@@ -159,7 +163,8 @@ def test_with_no_folder_the_command_reports_the_run_with_the_latest_name(tmp_pat
 
     main(root=tmp_path)
 
-    assert capsys.readouterr().out.splitlines() == [
+    # The run summary follows; its lines have their own tests.
+    assert capsys.readouterr().out.splitlines()[:1] == [
         "Ticket 1: escalated (policy); tool calls 0, retries 0, tokens 0, cost $0.0000",
     ]
 
@@ -188,7 +193,8 @@ def test_running_report_py_from_the_terminal_with_a_folder_prints_its_report(tmp
     done = subprocess.run(command, check=False, cwd=CODE_DIR, capture_output=True, text=True, timeout=60)
 
     assert done.returncode == 0, done.stderr
-    assert done.stdout.splitlines() == [
+    # The run summary follows; its lines have their own tests.
+    assert done.stdout.splitlines()[:1] == [
         "Ticket 1: escalated (policy); tool calls 0, retries 0, tokens 0, cost $0.0000",
     ]
 
@@ -227,3 +233,88 @@ def test_a_ticket_with_exactly_two_searches_lists_them():
     lines = report([trace]).splitlines()
 
     assert 'Ticket 1 reworded: "lost card" -> "stolen card"' in lines, lines
+
+
+def test_an_article_cited_by_three_tickets_is_listed_with_their_ticket_numbers():
+    # Three different tickets resting on the same article can mean it is used as cover, not as the answer.
+    lost_card = "visa/support/lost-card.md"
+    traces = [make_trace(sources=[lost_card]) for _ in range(3)]
+
+    lines = report(traces).splitlines()
+
+    assert f"{lost_card} cited by tickets 1, 2, 3" in lines, lines
+
+
+def test_a_ticket_that_cites_one_article_twice_counts_once_toward_the_three():
+    # Two tickets, one of which lists the article twice: two tickets rest on it, so it is not listed.
+    lost_card = "visa/support/lost-card.md"
+    traces = [make_trace(sources=[lost_card, lost_card]), make_trace(sources=[lost_card])]
+
+    lines = report(traces).splitlines()
+
+    assert not any(line.startswith(f"{lost_card} cited by") for line in lines), lines
+
+
+def test_the_run_summary_gives_the_share_of_tickets_that_needed_a_grounding_retry():
+    # A rise in this share is an early sign that answers are drifting away from the articles.
+    correction = {"correction": "the answer cites no article"}
+    traces = [make_trace([correction]) for _ in range(3)] + [make_trace() for _ in range(26)]
+
+    lines = report(traces).splitlines()
+
+    # 3 of 29 is 10.3%, shown to the nearest whole percent.
+    assert "Grounding retries: 3 of 29 (10%)" in lines, lines
+
+
+def test_the_run_summary_counts_escalations_by_reason_including_reasons_with_none():
+    # Every reason is shown, even at 0, so two runs' lines can be compared side by side.
+    traces = [
+        make_trace(status="escalated", reason="policy"),
+        make_trace(status="escalated", reason="policy"),
+        make_trace(status="escalated", reason="not_grounded"),
+        make_trace(status="escalated", reason="tool_call_limit"),
+    ] + [make_trace() for _ in range(6)]
+
+    lines = report(traces).splitlines()
+
+    # The reasons in the order the report names them for each ticket.
+    expected = "Escalated: 4 of 10 (40%): tool-call limit 1, not grounded 1, agent error 0, policy 2"
+    assert expected in lines, lines
+
+
+def test_the_run_summary_gives_the_share_of_replies_that_rest_on_a_single_source():
+    # Out of replies only: an escalation citing one article is not an answer resting on it.
+    one = ["visa/support/lost-card.md"]
+    two = ["visa/support/lost-card.md", "visa/support/travel.md"]
+    traces = [
+        make_trace(sources=one),
+        make_trace(sources=two),
+        make_trace(sources=two),
+        make_trace(sources=two),
+        make_trace(status="escalated", reason="policy", sources=one),
+        make_trace(status="escalated", reason="policy"),
+    ]
+
+    lines = report(traces).splitlines()
+
+    assert "Single-source replies: 1 of 4 replies (25%)" in lines, lines
+
+
+def test_a_run_with_no_replies_shows_0_of_0_single_source_replies_without_a_share():
+    # Every ticket escalated: there is nothing to divide by, so only the count is shown.
+    traces = [make_trace(status="escalated", reason="policy") for _ in range(2)]
+
+    lines = report(traces).splitlines()
+
+    assert "Single-source replies: 0 of 0 replies" in lines, lines
+
+
+def test_a_reply_citing_one_article_twice_rests_on_a_single_source():
+    # Counted by distinct articles, as the citation list counts them, in the flag and in the summary.
+    lost_card = "visa/support/lost-card.md"
+    trace = make_trace(sources=[lost_card, lost_card])
+
+    lines = report([trace]).splitlines()
+
+    assert "Ticket 1: replied on a single source" in lines, lines
+    assert "Single-source replies: 1 of 1 replies (100%)" in lines, lines
