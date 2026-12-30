@@ -237,3 +237,13 @@ def test_an_article_cited_by_three_tickets_is_listed_with_their_ticket_numbers()
     lines = report(traces).splitlines()
 
     assert f"{lost_card} cited by tickets 1, 2, 3" in lines, lines
+
+
+def test_a_ticket_that_cites_one_article_twice_counts_once_toward_the_three():
+    # Two tickets, one of which lists the article twice: two tickets rest on it, so it is not listed.
+    lost_card = "visa/support/lost-card.md"
+    traces = [make_trace(sources=[lost_card, lost_card]), make_trace(sources=[lost_card])]
+
+    lines = report(traces).splitlines()
+
+    assert not any(line.startswith(f"{lost_card} cited by") for line in lines), lines

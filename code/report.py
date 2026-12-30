@@ -63,7 +63,7 @@ def report(traces: list[dict]) -> str:
         line += f"; tool calls {tool_calls}, retries {retries}, tokens {tokens:,}, cost ${trace['cost']:.4f}"
         lines.append(line)
         flags.extend(_flags(n, trace, retries))
-        for path in trace["answer"]["sources"]:
+        for path in dict.fromkeys(trace["answer"]["sources"]):  # each article once per ticket, in order
             citing[path].append(n)
         queries = [step["input"]["query"] for step in trace["steps"] if step.get("tool") == "search_corpus"]
         if len(queries) > 1:
